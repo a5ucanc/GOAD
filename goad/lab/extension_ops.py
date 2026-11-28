@@ -54,6 +54,23 @@ def remove_entry(text: str, name: str) -> str:
     return new_text
 
 
+# Host keys that configure nothing: a Linux host with only these is cloned and reachable over SSH, and
+# no play of site.yml acts on it (linux_join needs a domain, the server roles need services).
+_INERT_HOST_KEYS = {'hostname', 'os', 'role', 'octet', 'cpus', 'memory'}
+
+
+def needs_provision(raw: dict, name: str) -> bool:
+    """False when extension name only adds Linux hosts that Ansible has nothing to configure on: no domain,
+    no services, no other lab content, no change to existing hosts. Then a provisioning run is a no-op."""
+    fragment = extensions.load_catalogue()[name].labs[raw.get('name')]
+    if set(fragment) - {'hosts'}:
+        return True
+    hosts = fragment.get('hosts') or {}
+    if set(hosts) != set(extensions.extension_hosts(raw, name)):
+        return True
+    return not all(h.get('role') == 'linux' and set(h) <= _INERT_HOST_KEYS for h in hosts.values())
+
+
 def _deployed(settings) -> LabState:
     state = load_state(settings)
     if state is None:
@@ -66,7 +83,8 @@ def _deployed(settings) -> LabState:
 def add(settings, runner, store, name: str, probes=None) -> SnapshotRecord:
     from goad.lab import snapshots
     from goad.lab.context import open_lab
-    from goad.lab.deploy import Probes, add_hosts, step_provision
+    from goad.lab.deploy import Probes, add_hosts, console, step_provision
+    from goad.lab.power import start_all, wait_ready
     probes = probes or Probes()
     state = _deployed(settings)
     path = working_lab_path(settings)
@@ -90,7 +108,12 @@ def add(settings, runner, store, name: str, probes=None) -> SnapshotRecord:
         lab = open_lab(settings, runner)
         new = [h for h in lab.definition.hosts if h not in lab.state.hosts or not lab.state.hosts[h].ready]
         add_hosts(lab, store, probes, new)
-        step_provision(lab, probes)
+        if needs_provision(_load(text), name):
+            step_provision(lab, probes)
+        else:
+            start_all(lab.vmrun, lab.vms())   # as step_provision: the snapshot needs every VM up
+            wait_ready(lab.endpoints(), wait=probes.wait_port)
+            console.print(f'extension {name} adds no Ansible configuration: provisioning skipped')
         record = lab.state.snapshot(label)
         if record is not None and (snapshots.unusable(record, text) is not None
                                    or snapshots.missing_on(lab, label)):

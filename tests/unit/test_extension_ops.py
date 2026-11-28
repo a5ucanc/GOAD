@@ -160,6 +160,36 @@ def test_add_vm_less_extension_clones_nothing(env):
     assert len(env.provisions) == 1 and load_state(env.settings).snapshot('ext-novm')
 
 
+KALI = {'hostname': 'kali', 'os': 'kali', 'role': 'linux', 'octet': 99, 'cpus': 2, 'memory': 4096}
+
+
+def _kali_store(env):
+    from goad.templates.store import Template
+    env.store.templates['kali'] = Template('kali-v1', 'kali', 1, '', '', '')
+
+
+def test_add_skips_provision_when_new_hosts_have_nothing_to_configure(env, catdir):
+    _write_ext(catdir, 'kali', {'hosts': {'kali': KALI}})
+    _kali_store(env)
+    record = extension_ops.add(env.settings, env.runner, env.store, 'kali', probes=env.probes)
+    assert env.provisions == [] and record.name == 'ext-kali'
+    state = load_state(env.settings)
+    assert state.hosts['kali'].ready and state.pending_extension is None
+
+
+@pytest.mark.parametrize('fragment', [
+    {'hosts': {'kali': {**KALI, 'domain': 'sevenkingdoms.local'}}},       # linux_join
+    {'hosts': {'kali': {**KALI, 'services': {'elk': {}}}}},               # a server role
+    {'hosts': {'kali': KALI, 'dc01': {'services': {}}}},                  # touches an existing host
+    {'hosts': {'kali': KALI}, 'domains': {'sevenkingdoms.local': {'groups': {'G': {'scope': 'global'}}}}},
+])
+def test_add_provisions_when_extension_configures_something(env, catdir, fragment):
+    _write_ext(catdir, 'kali', fragment)
+    _kali_store(env)
+    extension_ops.add(env.settings, env.runner, env.store, 'kali', probes=env.probes)
+    assert [p[0] for p in env.provisions] == [None]
+
+
 def test_add_resumes_after_failed_provision(env):
     provision = env.probes.provision
 
