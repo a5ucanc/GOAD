@@ -28,6 +28,7 @@ PREP_SCRIPT = Path(__file__).with_name('kali-prep.sh')
 GUEST_SCRIPT = '/tmp/kali-prep.sh'
 # the image's default account
 KALI_USER = KALI_PASSWORD = 'kali'
+HW_VERSION = '21'
 CACHE = 'kali'   # <template_root>\.build\kali\: archive, SHA256SUMS, extraction; not a template name
 
 DOWNLOAD_TIMEOUT = 6 * 3600    # ~3 GB
@@ -163,6 +164,9 @@ def import_kali(settings: Settings, runner: Runner, store: TemplateStore, url: s
     vmx_file['displayName'] = name
     vmx_file['uuid.action'] = 'create'    # no "moved or copied?" question on a headless power-on
     vmx_file['msg.autoAnswer'] = 'TRUE'
+    # the image ships virtualHW.version 8: Xorg's modesetting driver then shows no mouse cursor on current
+    # Workstation. Same hardware version as the Packer templates (packer/*/*.pkr.hcl version = 21).
+    vmx_file['virtualHW.version'] = HW_VERSION
     vmx_file.save()
     # copied beside the archive: vmrun.exe needs a Windows path, and the script needs LF line endings
     (cache / 'kali-prep.sh').write_bytes(PREP_SCRIPT.read_bytes().replace(b'\r\n', b'\n'))

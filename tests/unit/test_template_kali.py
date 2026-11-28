@@ -59,7 +59,7 @@ def _host(store, fake, archive_data=DATA, sums_hash=None):
             return False
         vm = _cache(store) / 'extract' / 'kali-linux-2026.3-vmware-amd64.vmwarevm'
         vm.mkdir(parents=True)
-        (vm / 'kali-linux-2026.3-vmware-amd64.vmx').write_text('displayName = "Kali Linux"\n')
+        (vm / 'kali-linux-2026.3-vmware-amd64.vmx').write_text('displayName = "Kali Linux"\nvirtualHW.version = "8"\n')
         (vm / 'disk.vmdk').write_text('')
         return True
     fake.respond(on_extract, Result(0, 'Everything is Ok\n', ''))
@@ -136,6 +136,7 @@ def test_import_runs_extract_guest_copy_guest_run_snapshot_in_order(store, setti
     final = store.root / 'kali-v1'
     assert (final / 'template.json').is_file() and (final / 'kali-v1.vmx').is_file() and (final / 'disk.vmdk').is_file()
     assert 'displayName = "kali-v1"' in (final / 'kali-v1.vmx').read_text()
+    assert 'virtualHW.version = "21"' in (final / 'kali-v1.vmx').read_text()
     assert not (store.root / '.build' / 'kali-v1').exists()
     assert not (_cache(store) / 'extract').exists()
     assert [t.name for t in store.list()] == ['kali-v1']
