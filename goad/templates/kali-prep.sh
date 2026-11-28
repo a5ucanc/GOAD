@@ -53,6 +53,9 @@ chmod 440 /etc/sudoers.d/90-goad
 # Kali runs NetworkManager (no netplan): have cloud-init write and bring up NetworkManager profiles
 cat > /etc/cloud/cloud.cfg.d/99-goad-vmware.cfg <<'CFG'
 datasource_list: [ VMware, None ]
+# Kali's 20_kali.cfg makes kali the default user with lock_passwd: True, so cloud.cfg's users: [default]
+# locks kali/kali on every clone. The image already has the account: leave it alone.
+users: []
 # /etc/hosts still names the image's hostname (kali): sudo would warn on every clone
 manage_etc_hosts: true
 system_info:
