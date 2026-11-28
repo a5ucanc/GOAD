@@ -79,6 +79,10 @@ def creds(lab: Lab, laps: Callable[[str, str, str], str] = laps_password) -> Lis
     password = lab.definition.password
     rows = [Credential(f'{d.netbios}\\Administrator', password, f'domain {d.name}')
             for d in lab.definition.domains.values()]
+    # The definition is expanded, so it holds scenario users too: those get a scenario row below instead.
+    users = [Credential(f'{d.netbios}\\{u.name}', u.password or password, f'user {d.name}')
+             for d in lab.definition.domains.values() for u in d.users.values()]
+    extra = []
     for name in lab.state.hosts:
         if lab.family(name) == 'windows':
             host = lab.definition.hosts.get(name)
@@ -97,14 +101,16 @@ def creds(lab: Lab, laps: Callable[[str, str, str], str] = laps_password) -> Lis
     path = working_lab_path(lab.settings)
     if path.is_file():
         try:
-            rows.extend(Credential(*row) for row in scenario_accounts(path.read_text()))
+            extra.extend(Credential(*row) for row in scenario_accounts(path.read_text()))
         except GoadError:
             pass  # a scenario in lab.yml may have left the catalogue: show the rest of the credentials
         try:
-            rows.extend(_extension_credentials(path.read_text(), lab.state.ip_range))
+            extra.extend(_extension_credentials(path.read_text(), lab.state.ip_range))
         except GoadError:
             pass  # an extension in lab.yml may have left the catalogue: show the rest of the credentials
-    return rows
+    listed = {c.account for c in extra}
+    rows.extend(u for u in users if u.account not in listed)
+    return rows + extra
 
 
 def _extension_credentials(text: str, ip_range: str) -> List[Credential]:

@@ -248,7 +248,10 @@ def _creds(args, ctx) -> int:
     from rich.table import Table
 
     from goad.lab import lifecycle
-    table = Table('Account', 'Password', 'Scope')
+    table = Table()
+    table.add_column('Account', overflow='fold')    # fold, not ellipsis: a cut account name or password is useless
+    table.add_column('Password', overflow='fold')
+    table.add_column('Scope')
     for row in lifecycle.creds(_open(ctx)):
         table.add_row(row.account, row.password, row.scope)
     Console().print(table)

@@ -232,6 +232,7 @@ def test_creds_lists_scenario_users(lab, settings):
     _set_working(settings, with_entries(('newuser', 'dc02')))
     rows = lifecycle.creds(lab, laps=lambda *a: 'x')
     assert rows[-1] == lifecycle.Credential('NORTH\\scn.user', 'Aa1234567890!', 'scenario newuser@dc02')
+    assert [r.account for r in rows].count('NORTH\\scn.user') == 1
 
 
 def test_scenario_accounts_skips_existing_users(monkeypatch):

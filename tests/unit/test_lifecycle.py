@@ -4,7 +4,7 @@ from goad import GoadError
 from goad.cli import NeedsConfirmation
 from goad.host.runner import Result
 from goad.lab import lifecycle as lifecycle_module
-from goad.lab.lifecycle import creds, destroy, status, vm_console, vm_start, vm_stop
+from goad.lab.lifecycle import Credential, creds, destroy, status, vm_console, vm_start, vm_stop
 from goad.state import HostState, LabState, load_state, save_state
 
 
@@ -89,6 +89,22 @@ def test_creds(lab):
     assert accounts['.\\Administrator'].startswith('local')
     assert [c.account for c in rows].count('.\\Administrator') == 3
     assert {c.password for c in rows} == {'Aa1234567890!'}
+
+
+def test_creds_lists_domain_users(lab_2forests):
+    rows = creds(lab_2forests, laps=lambda *a: 'x')
+    assert Credential('NORTH\\arya.stark', 'Aa1234567890!', 'user north.sevenkingdoms.local') in rows
+    assert Credential('ESSOS\\drogon', 'Aa1234567890!', 'user essos.local') in rows
+    users = [r for r in rows if r.scope.startswith('user ')]
+    assert len(users) == sum(len(d.users) for d in lab_2forests.definition.domains.values())
+
+
+def test_creds_user_password_override(lab_2forests):
+    from dataclasses import replace
+    north = lab_2forests.definition.domains['north.sevenkingdoms.local']
+    north.users['hodor'] = replace(north.users['hodor'], password='Hodor!1')
+    rows = creds(lab_2forests, laps=lambda *a: 'x')
+    assert Credential('NORTH\\hodor', 'Hodor!1', 'user north.sevenkingdoms.local') in rows
 
 
 def test_creds_skips_scenario_rows_when_catalogue_fails(lab, monkeypatch):

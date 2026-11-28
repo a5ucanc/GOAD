@@ -94,7 +94,7 @@ goad snapshot take pre-adcs      # briefly powers the lab off
 goad snapshot list
 goad lab reset [snapshot]        # default: base
 goad lab destroy                 # --yes to skip the prompt
-goad creds
+goad creds                       # domain and local Administrators, lab users, LAPS, scenario and extension accounts
 goad vm stop dc01                # also: vm start, vm console; --hard on stop
 ```
 
