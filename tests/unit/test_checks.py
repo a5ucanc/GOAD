@@ -182,7 +182,7 @@ def test_https_intercepted_names_hosts(fake):
     assert not check.ok and 'github.com' in check.detail and 'pypi.org' not in check.detail
 
 
-def test_https_error_names_host(fake):
+def test_https_all_hosts_unreachable_fails(fake):
     from goad.host.tls import Probe
     check = _wsl(fake, probes=[Probe('github.com', 'error', 'timed out')])['https']
     assert not check.ok and 'github.com' in check.detail and 'timed out' in check.detail
@@ -201,3 +201,9 @@ def test_check_command_includes_wsl_checks(monkeypatch):
     assert main(['check']) == 1
     monkeypatch.setattr('goad.host.checks.wsl_checks', lambda *a, **k: [Check('sshpass', True, 'ok')])
     assert main(['check']) == 0
+
+
+def test_https_one_host_unreachable_still_ok(fake):
+    from goad.host.tls import Probe
+    check = _wsl(fake, probes=[Probe('pypi.org', 'ok', ''), Probe('www.powershellgallery.com', 'error', 'timed out')])['https']
+    assert check.ok and 'www.powershellgallery.com' in check.detail

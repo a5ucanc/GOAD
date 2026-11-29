@@ -39,7 +39,8 @@ die() {
 config_value() {
     local value=''
     if [[ -f "$CONFIG" ]]; then
-        value="$(sed -n "s/^$1:[[:space:]]*//p" "$CONFIG" | head -n 1 | tr -d "\"'\r")"
+        value="$(sed -n "s/^$1:[[:space:]]*//p" "$CONFIG" | head -n 1 | tr -d "\"'\r" |
+            sed -e 's/[[:space:]]\{1,\}#.*$//' -e 's/[[:space:]]*$//')"
     fi
     echo "${value:-$2}"
 }
@@ -77,6 +78,17 @@ apt_missing() {
     done
 }
 
+# Install the packages that are missing (one sudo prompt; none when nothing is missing).
+apt_install() {
+    local -a missing
+    mapfile -t missing < <(apt_missing "$@")
+    [[ ${#missing[@]} -eq 0 ]] && return 0
+    echo "goad.sh: installing ${missing[*]} (sudo)"
+    sudo apt-get install -y "${missing[@]}" ||
+        { sudo apt-get update && sudo apt-get install -y "${missing[@]}"; } ||
+        die "apt-get install ${missing[*]} failed"
+}
+
 ca_env() {
     export PIP_CERT="$CA_BUNDLE" REQUESTS_CA_BUNDLE="$CA_BUNDLE" SSL_CERT_FILE="$CA_BUNDLE"
 }
@@ -90,8 +102,8 @@ windows_setup() {
     local args=(-CaDir "$ca_win" -VmNet "$vmnet" -IpRange "$ip_range")
     [[ -n "$hosts" ]] && args+=(-Hosts "$hosts")
 
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$SETUP_WIN\\setup.ps1" -Check "${args[@]}" \
-        -Log "$SETUP_WIN\\check.log" | tr -d '\r' || code=$?
+    (cd "$SETUP_WSL" && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$SETUP_WIN\\setup.ps1" -Check \
+        "${args[@]}" -Log "$SETUP_WIN\\check.log" | tr -d '\r') || code=$?
     case "$code" in
         0) echo "goad.sh: Windows side already set up"; return 0 ;;
         10) ;;
@@ -107,10 +119,16 @@ windows_setup() {
     done
     rm -f "$SETUP_WSL/setup.log"
     code=0
-    powershell.exe -NoProfile -Command \
-        "\$p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList '$ps_args'; exit \$p.ExitCode" \
-        | tr -d '\r' || code=$?
-    [[ -f "$SETUP_WSL/setup.log" ]] && tr -d '\r' < "$SETUP_WSL/setup.log"
+    # a declined UAC prompt makes Start-Process fail: -ErrorAction Stop turns that into exit 1.
+    # Run from C:\goad\setup: an elevated process may not see the \\wsl.localhost share of a repo in WSL.
+    (cd "$SETUP_WSL" && powershell.exe -NoProfile -Command \
+        "try { \$p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ErrorAction Stop -WorkingDirectory '$SETUP_WIN' -ArgumentList '$ps_args' } catch { Write-Host \$_.Exception.Message; exit 1 }; if (-not \$p) { exit 1 }; exit \$p.ExitCode" \
+        | tr -d '\r') || code=$?
+    if [[ -f "$SETUP_WSL/setup.log" ]]; then
+        tr -d '\r' < "$SETUP_WSL/setup.log"
+    else
+        code=1
+    fi
     if [[ "$code" -ne 0 ]]; then
         die "Windows setup did not finish (UAC declined or a step failed): see $SETUP_WIN\\setup.log"
     fi
@@ -146,10 +164,13 @@ wsl_ca_trust() {
 }
 
 setup() {
-    # 1. preflight
+    # 1. preflight and apt packages (before detection: it needs python3 and the Mozilla roots of
+    #    ca-certificates). apt uses plain HTTP mirrors, so it works before any CA is trusted.
     command -v apt-get >/dev/null 2>&1 || die "goad.sh --setup supports Debian and Ubuntu (apt)"
+    apt_install python3 python3-venv sshpass ca-certificates openssl
     local py
     py="$(pick_python)" || die "goad needs Python >= 3.11. Use Ubuntu 24.04 or Debian 13 as the WSL distro."
+    [[ "$py" != python3 ]] && apt_install "$py-venv"
 
     # 2. config values
     local ca_win vmnet ip_range ca_wsl
@@ -170,22 +191,10 @@ setup() {
     WSL_CHANGED=0
     windows_setup "$hosts" "$ca_win" "$vmnet" "$ip_range"
 
-    # 5. apt packages
-    local venv_pkg=python3-venv
-    [[ "$py" != python3 ]] && venv_pkg="$py-venv"
-    local -a missing
-    mapfile -t missing < <(apt_missing "$venv_pkg" sshpass ca-certificates openssl)
-    if [[ ${#missing[@]} -gt 0 ]]; then
-        echo "goad.sh: installing ${missing[*]} (sudo)"
-        sudo apt-get install -y "${missing[@]}" ||
-            { sudo apt-get update && sudo apt-get install -y "${missing[@]}"; } ||
-            die "apt-get install ${missing[*]} failed"
-    fi
-
-    # 6. CA trust in WSL
+    # 5. CA trust in WSL
     wsl_ca_trust "$ca_wsl"
 
-    # 7. venv
+    # 6. venv
     [[ "$CA_IMPORTED" -eq 1 ]] && ca_env
     if [[ ! -x "$VENV/bin/python" ]]; then
         echo "goad.sh: creating venv at $VENV" >&2
@@ -194,10 +203,10 @@ setup() {
     "$VENV/bin/pip" install -q -e "$REPO"
     "$VENV/bin/ansible-galaxy" collection install -r "$REPO/ansible/requirements.yml"
 
-    # 8. config.yml
+    # 7. config.yml
     [[ "$CA_IMPORTED" -eq 1 ]] && ensure_config_key ca_certs_dir "$ca_win"
 
-    # 9. finish
+    # 8. finish
     if [[ "$WSL_CHANGED" -eq 1 ]]; then
         echo
         echo "WSL networking was switched to NAT. Run 'wsl --shutdown' from Windows (PowerShell or cmd),"

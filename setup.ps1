@@ -48,10 +48,20 @@ function Test-Admin {
     return $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 }
 
+# Run a native program, appending its output to the log. Under $ErrorActionPreference = 'Stop', PowerShell 5.1
+# turns the first stderr line of a native program into a terminating error; Continue keeps the run going.
+function Invoke-Native([string]$exe, [string[]]$argv) {
+    $ErrorActionPreference = 'Continue'
+    & $exe @argv 2>&1 | ForEach-Object { Add-Content -Path $Log -Value "  $_" -Encoding UTF8 }
+    $code = $LASTEXITCODE
+    Add-Content -Path $Log -Value "  $exe $($argv -join ' ') -> $code" -Encoding UTF8
+    return $code
+}
+
 function Invoke-Winget([string]$step, [string]$id) {
-    & winget install --id $id -e --silent --accept-source-agreements --accept-package-agreements 2>&1 |
-        ForEach-Object { Add-Content -Path $Log -Value "  $_" -Encoding UTF8 }
-    if ($LASTEXITCODE -ne 0) { Report $step 'failed' "winget install $id exited $LASTEXITCODE" }
+    $code = Invoke-Native 'winget' @('install', '--id', $id, '-e', '--silent', '--accept-source-agreements',
+        '--accept-package-agreements')
+    if ($code -ne 0) { Report $step 'failed' "winget install $id exited $code" }
     else { Report $step 'changed' "installed $id" }
 }
 
@@ -85,12 +95,22 @@ function Get-VmnetAddress {
     return $null
 }
 
+# True when the host adapter exists without an IPv4 address (disabled, or no address). VMware's registry
+# keeps a key for every vmnet slot, used or not, so it cannot tell whether a network exists.
+function Test-VmnetConfigured {
+    return [bool](Get-NetAdapter -IncludeHidden -Name "VMware Network Adapter $VmNet" -ErrorAction SilentlyContinue)
+}
+
 function Step-Vmnet {
     $want = "$IpRange.1"
     $found = Get-VmnetAddress
     if ($found -eq $want) { Report 'vmnet' 'ok' "$VmNet $want"; return }
     if ($found) {
         Report 'vmnet' 'failed' "$VmNet exists with $found, expected $want; goad will not change it (fix it in Virtual Network Editor)"
+        return
+    }
+    if (Test-VmnetConfigured) {
+        Report 'vmnet' 'failed' "$VmNet's host adapter exists without an IPv4 address (disabled?); goad will not change it (in Virtual Network Editor: host-only, $IpRange.0/24, connect a host virtual adapter)"
         return
     }
     if ($Check) { Report 'vmnet' 'would change' "create $VmNet host-only $IpRange.0/24"; return }
@@ -107,8 +127,7 @@ function Step-Vmnet {
         @('update', 'adapter', $name)
     )
     foreach ($argv in $commands) {
-        & $vnetlib -- @argv 2>&1 | ForEach-Object { Add-Content -Path $Log -Value "  $_" -Encoding UTF8 }
-        Add-Content -Path $Log -Value "  vnetlib -- $($argv -join ' ') -> $LASTEXITCODE" -Encoding UTF8
+        [void](Invoke-Native $vnetlib (@('--') + $argv))
     }
     $found = $null
     foreach ($i in 1..15) {

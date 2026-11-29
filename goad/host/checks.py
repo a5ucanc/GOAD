@@ -200,12 +200,15 @@ def wsl_checks(runner: Runner, version: Tuple[int, int] = tuple(sys.version_info
     probes = tls_probes()
     intercepted = [p.host for p in probes if p.status == 'intercepted']
     errors = [f'{p.host}: {p.detail}' for p in probes if p.status == 'error']
+    # one blocked host (a firewall) must not keep the check red forever: fail on errors only when
+    # no host answered
+    verified = len(probes) - len(intercepted) - len(errors)
     if intercepted:
         detail = (f'{", ".join(intercepted)}: certificate not trusted in WSL (TLS interception?): '
                   f'{SETUP_HINT}')
-    elif errors:
+    elif errors and not verified:
         detail = '; '.join(errors)
     else:
-        detail = f'{len(probes)} hosts verified'
-    checks.append(Check('https', not intercepted and not errors, detail))
+        detail = f'{verified} hosts verified' + (f' (unreachable: {"; ".join(errors)})' if errors else '')
+    checks.append(Check('https', not intercepted and verified > 0, detail))
     return checks
