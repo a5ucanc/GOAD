@@ -21,11 +21,14 @@ class Vmrun:
         self.runner = runner
         self.binary = str(to_wsl(settings.vmware_dir) / 'vmrun.exe')
 
+    def argv(self, *args: str, guest: Tuple[str, str] = ()) -> List[str]:
+        """The vmrun.exe command line; guest: (user, password) for guest operations."""
+        auth = ['-gu', guest[0], '-gp', guest[1]] if guest else []
+        return [self.binary, '-T', 'ws', *auth, *args]
+
     def _run(self, *args: str, timeout: float = 600, guest: Tuple[str, str] = ()) -> str:
         """guest: (user, password) for guest operations, which need VMware Tools running in the guest."""
-        auth = ['-gu', guest[0], '-gp', guest[1]] if guest else []
-        argv = [self.binary, '-T', 'ws', *auth, *args]
-        result = self.runner.run(argv, timeout=timeout)
+        result = self.runner.run(self.argv(*args, guest=guest), timeout=timeout)
         # vmrun reports some failures with exit code 0 and "Error: ..." on stdout
         if not result.ok or result.stdout.lstrip().startswith('Error:'):
             detail = (result.stdout.strip() or result.stderr.strip() or f'exit code {result.code}')
