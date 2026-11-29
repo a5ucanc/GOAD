@@ -135,6 +135,34 @@ def _lab_status(args, ctx) -> int:
     return 0
 
 
+def _lab_tree(args, ctx) -> int:
+    from rich.tree import Tree
+
+    from goad.lab import lifecycle
+    lab = _open(ctx)
+    forests, standalone = lifecycle.layout(lab.definition, lab.state.ip_range)
+    hosts = [h for f in forests for d in f.domains for h in d.hosts] + standalone
+    widths = [max((len(getattr(h, k)) for h in hosts), default=0) for k in ('host', 'hostname', 'ip', 'role')]
+
+    def line(h) -> str:
+        cells = (h.host, h.hostname, h.ip, h.role)
+        return '  '.join(c.ljust(w) for c, w in zip(cells, widths)) + f'  {h.os}'
+
+    tree = Tree(f'lab {lab.state.lab} ({lab.state.ip_range}.0/24)')
+    for forest in forests:
+        branch = tree.add(f'forest {forest.name}' + (f' (trust {forest.trust})' if forest.trust else ''))
+        for domain in forest.domains:
+            node = branch.add(f'{domain.name} ({domain.netbios})')
+            for h in domain.hosts:
+                node.add(line(h), highlight=False)
+    if standalone:
+        node = tree.add('no domain')
+        for h in standalone:
+            node.add(line(h), highlight=False)
+    Console().print(tree, highlight=False)
+    return 0
+
+
 def _lab_start(args, ctx) -> int:
     from goad.lab.power import start_all, wait_ready
     lab = _open(ctx, need_definition=False)
@@ -244,7 +272,7 @@ def _snapshot_delete(args, ctx) -> int:
     return 0
 
 
-def _creds(args, ctx) -> int:
+def _lab_creds(args, ctx) -> int:
     from rich.table import Table
 
     from goad.lab import lifecycle
@@ -370,6 +398,8 @@ HANDLERS: Dict[Tuple[str, ...], Callable[[argparse.Namespace, Context], int]] = 
     ('template', 'import'): _template_import,
     ('lab', 'deploy'): _lab_deploy,
     ('lab', 'status'): _lab_status,
+    ('lab', 'tree'): _lab_tree,
+    ('lab', 'creds'): _lab_creds,
     ('lab', 'start'): _lab_start,
     ('lab', 'stop'): _lab_stop,
     ('lab', 'provision'): _lab_provision,
@@ -384,7 +414,6 @@ HANDLERS: Dict[Tuple[str, ...], Callable[[argparse.Namespace, Context], int]] = 
     ('extension', 'list'): _extension_list,
     ('extension', 'add'): _extension_add,
     ('extension', 'remove'): _extension_remove,
-    ('creds',): _creds,
     ('vm', 'start'): _vm_start,
     ('vm', 'stop'): _vm_stop,
     ('vm', 'console'): _vm_console,
@@ -402,7 +431,7 @@ def _ip_range(value: str) -> str:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog='goad', description='Deploy and maintain one Active Directory lab on VMware Workstation.')
     parser.add_argument('--version', action='version', version=f'goad {__version__}')
-    groups = parser.add_subparsers(dest='group', required=True, metavar='{check,template,lab,snapshot,scenario,extension,creds,vm}')
+    groups = parser.add_subparsers(dest='group', required=True, metavar='{check,template,lab,snapshot,scenario,extension,vm}')
 
     check = groups.add_parser('check', help='check the host: VMware, Packer, lab network, disk, CA certificates')
     check.set_defaults(command=('check',))
@@ -433,6 +462,9 @@ def build_parser() -> argparse.ArgumentParser:
     deploy.add_argument('--range', type=_ip_range, help='first three octets of the lab network, e.g. 192.168.56')
     deploy.set_defaults(command=('lab', 'deploy'))
     lab_actions.add_parser('status', help='show the lab and its VMs').set_defaults(command=('lab', 'status'))
+    lab_actions.add_parser('tree', help='show forests, domains and hosts with their hostnames and IPs') \
+        .set_defaults(command=('lab', 'tree'))
+    lab_actions.add_parser('creds', help='show lab accounts and passwords').set_defaults(command=('lab', 'creds'))
     lab_actions.add_parser('start', help='start all VMs and wait until ready').set_defaults(command=('lab', 'start'))
     lab_actions.add_parser('stop', help='stop all VMs').set_defaults(command=('lab', 'stop'))
     provision = lab_actions.add_parser('provision', help='run the Ansible playbook against the lab')
@@ -482,7 +514,6 @@ def build_parser() -> argparse.ArgumentParser:
     ext_remove.add_argument('--yes', action='store_true', help='do not ask for confirmation')
     ext_remove.set_defaults(command=('extension', 'remove'))
 
-    groups.add_parser('creds', help='show lab accounts and passwords').set_defaults(command=('creds',))
 
     vm = groups.add_parser('vm', help='start, stop or open the console of one VM')
     vm_actions = vm.add_subparsers(dest='action', required=True)

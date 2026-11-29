@@ -90,11 +90,12 @@ goad template delete win2025-v1  # --yes to skip the prompt
 ```bash
 goad lab deploy 2domains         # 1domain | 2domains | 2forests; --range 192.168.57 to move the network
 goad lab status
+goad lab tree                    # forests, domains and hosts with hostnames and IPs
 goad snapshot take pre-adcs      # briefly powers the lab off
 goad snapshot list
 goad lab reset [snapshot]        # default: base
 goad lab destroy                 # --yes to skip the prompt
-goad creds                       # domain and local Administrators, lab users, LAPS, scenario and extension accounts
+goad lab creds                   # domain and local Administrators, lab users, LAPS, scenario and extension accounts
 goad vm stop dc01                # also: vm start, vm console; --hard on stop
 ```
 
@@ -137,7 +138,7 @@ goad scenario disable kerberoast --target dc01      # --target needed if enabled
   content from `lab.yml` since `base`.
 - A snapshot's `lab.yml` is expanded with the current scenario files, so editing a scenario file can change
   which snapshot `disable` picks.
-- `goad snapshot list` has a Scenarios column. `goad creds` also lists scenario users.
+- `goad snapshot list` has a Scenarios column. `goad lab creds` also lists scenario users.
 - Five scenarios need an extension (`goad scenario list` says which): `mssql-sysadmin`, `mssql-impersonate-login`,
   `mssql-impersonate-user` (extension `mssql`; srv02, or `--target srv03` on 2forests), `mssql-linked` (`mssql`,
   2forests only: links castelblack to braavos) and `iis-upload` (extension `iis`). `enable` refuses until the
@@ -154,7 +155,7 @@ goad extension add elk               # add to lab.yml, create the VMs, provision
 goad extension remove elk            # --yes skips the prompt
 ```
 
-- The installed list lives in the `extensions:` key of `~/.goad/lab.yml`. `goad creds` lists extension accounts; `goad snapshot list` has an Extensions column.
+- The installed list lives in the `extensions:` key of `~/.goad/lab.yml`. `goad lab creds` lists extension accounts; `goad snapshot list` has an Extensions column.
 - A snapshot taken with a different extension list than the current `lab.yml` is unusable: `goad lab reset` refuses it, and `goad snapshot list` marks it `(unusable)`.
 - `add` is resumable: if it fails, run the same command again. Another extension cannot be added while one is half added.
 - `remove` works newest first: remove the last extension added before an older one. It refuses while scenarios depend on the extension, deletes only the VMs it brought, resets to the newest snapshot without it and replays the remaining scenarios.
@@ -196,7 +197,7 @@ goad lab provision --tags laps,adcs      # a tag selects whole plays; the connec
   its whole setup again).
 - Each run writes `~/.goad/logs/provision-<date>.log`. It ends with the `PLAY RECAP` and a per-role
   duration table (the `profile_roles` callback), for example `forest ---- 1280.16s` on a fresh 2forests deploy.
-- Hosts with `laps: true` get native Windows LAPS. `goad creds` reads the current password from the
+- Hosts with `laps: true` get native Windows LAPS. `goad lab creds` reads the current password from the
   domain controller with `Get-LapsADPassword` and shows it in the `local <host> (LAPS)` row. When the
   DC cannot be reached, the row says `unavailable: ...`.
 

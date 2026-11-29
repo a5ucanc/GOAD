@@ -4,7 +4,7 @@ from goad import GoadError
 from goad.cli import NeedsConfirmation
 from goad.host.runner import Result
 from goad.lab import lifecycle as lifecycle_module
-from goad.lab.lifecycle import Credential, creds, destroy, status, vm_console, vm_start, vm_stop
+from goad.lab.lifecycle import Credential, Machine, creds, destroy, layout, status, vm_console, vm_start, vm_stop
 from goad.state import HostState, LabState, load_state, save_state
 
 
@@ -205,3 +205,27 @@ def test_creds_lists_extension_credentials(lab, monkeypatch, tmp_path):
     path.write_text(path.read_text() + 'extensions: [elk]\n')
     rows = [(c.account, c.password, c.scope) for c in creds(lab)]
     assert ('elastic', 'Aa1234567890!', 'elk (http://192.168.56.50:5601)') in rows
+
+
+def test_layout_groups_hosts_by_forest_and_domain(lab_2forests):
+    forests, standalone = layout(lab_2forests.definition, '192.168.56')
+    assert [(f.name, f.trust) for f in forests] == [('sevenkingdoms.local', 'essos.local'),
+                                                     ('essos.local', 'sevenkingdoms.local')]
+    seven = forests[0]
+    assert [(d.name, d.netbios) for d in seven.domains] == [('sevenkingdoms.local', 'SEVENKINGDOMS'),
+                                                            ('north.sevenkingdoms.local', 'NORTH')]
+    north = seven.domains[1]
+    assert north.hosts == [Machine('dc02', 'winterfell', '192.168.56.11', 'dc', 'win2025'),
+                           Machine('srv02', 'castelblack', '192.168.56.22', 'server', 'win2022')]
+    assert [h.host for h in forests[1].domains[0].hosts] == ['dc03', 'srv03']
+    assert standalone == []
+
+
+def test_layout_lists_unjoined_hosts_apart(lab):
+    from dataclasses import replace
+    definition = lab.definition
+    definition.hosts['kali'] = replace(definition.hosts['srv02'], name='kali', hostname='kali', os='kali',
+                                       role='linux', domain=None, octet=99)
+    forests, standalone = layout(definition, '10.0.0')
+    assert standalone == [Machine('kali', 'kali', '10.0.0.99', 'linux', 'kali')]
+    assert 'kali' not in [h.host for f in forests for d in f.domains for h in d.hosts]

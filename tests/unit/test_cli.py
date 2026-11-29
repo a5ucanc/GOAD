@@ -72,7 +72,7 @@ def test_unknown_command_exit_code():
     (['lab', 'reset'], ('lab', 'reset')),
     (['snapshot', 'take', 'pre-adcs'], ('snapshot', 'take')),
     (['vm', 'console', 'dc01'], ('vm', 'console')),
-    (['creds'], ('creds',)),
+    (['lab', 'creds'], ('lab', 'creds')),
 ])
 def test_parser_routes(argv, command):
     args = build_parser().parse_args(argv)
@@ -127,7 +127,7 @@ def test_corrupt_working_lab_does_not_block(monkeypatch, settings, fake, deploye
     assert main(argv) == 0
 
 
-@pytest.mark.parametrize('argv', [['creds'], ['snapshot', 'take', 'x']])
+@pytest.mark.parametrize('argv', [['lab', 'creds'], ['snapshot', 'take', 'x']])
 def test_corrupt_working_lab_refused_where_needed(monkeypatch, settings, fake, deployed, argv, capsys):
     from goad.state import working_lab_path
     working_lab_path(settings).write_text('not: [valid')

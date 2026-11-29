@@ -1,11 +1,12 @@
 """Lab status, destroy, credentials and single-VM control."""
 import shutil
 from dataclasses import dataclass
-from typing import Callable, Dict, List
+from typing import Callable, Dict, List, Optional, Tuple
 
 from goad import GoadError
 from goad.host.paths import to_wsl
 from goad.lab.context import Lab, vm_folder
+from goad.lab.definition import LabDef
 from goad.lab.power import start_all, stop_all
 from goad.lab.remote import laps_password
 from goad.lab.scenario_ops import scenario_accounts
@@ -29,6 +30,51 @@ class Credential:
     account: str
     password: str
     scope: str
+
+
+@dataclass
+class Machine:
+    host: str
+    hostname: str
+    ip: str
+    role: str
+    os: str
+
+
+@dataclass
+class DomainLayout:
+    name: str
+    netbios: str
+    hosts: List[Machine]
+
+
+@dataclass
+class ForestLayout:
+    name: str
+    trust: Optional[str]
+    domains: List[DomainLayout]
+
+
+def layout(definition: LabDef, ip_range: str) -> Tuple[List[ForestLayout], List[Machine]]:
+    """Forests (lab.yml domain order) with their domains and hosts, and the hosts in no domain."""
+    def machine(name: str) -> Machine:
+        h = definition.hosts[name]
+        return Machine(name, h.hostname, definition.ip(name, ip_range), h.role, h.os)
+
+    forests: Dict[str, ForestLayout] = {}
+    for d in definition.domains.values():
+        root = definition.forest_root(d.name)
+        if root not in forests:
+            # a forest trust is declared on one side only: show it on both
+            trust = definition.domains[root].trust or next(
+                (o.name for o in definition.domains.values() if o.trust == root), None)
+            forests[root] = ForestLayout(root, trust, [])
+        hosts = [machine(n) for n, h in definition.hosts.items() if h.domain == d.name]
+        forests[root].domains.append(DomainLayout(d.name, d.netbios, hosts))
+    for forest in forests.values():   # forest root first, then its children
+        forest.domains.sort(key=lambda dom: dom.name != forest.name)
+    standalone = [machine(n) for n, h in definition.hosts.items() if h.domain is None]
+    return list(forests.values()), standalone
 
 
 def status(lab: Lab) -> List[HostStatus]:

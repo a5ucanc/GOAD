@@ -129,7 +129,7 @@ def test_lab_status_header_dashes(cli, settings, deployed, capsys):
 
 
 def test_creds_prints_domain_admin_rows(cli, deployed, capsys):
-    assert main(['creds']) == 0
+    assert main(['lab', 'creds']) == 0
     out = capsys.readouterr().out
     assert out.count('Administrator') >= 2
     assert 'SEVENKINGDOMS\\Administrator' in out and 'NORTH\\Administrator' in out
@@ -275,3 +275,12 @@ def test_extension_remove_validates_before_prompt(cli, settings, deployed, ext_c
     monkeypatch.setattr(extension_ops, 'remove', lambda *a, **k: pytest.fail('must validate first'))
     assert main(['extension', 'remove', 'a']) == 1
     assert 'extension a is not installed' in capsys.readouterr().err
+
+
+def test_lab_tree_prints_forests_domains_hosts(cli, deployed, capsys):
+    assert main(['lab', 'tree']) == 0
+    out = capsys.readouterr().out
+    assert 'lab 2domains (192.168.56.0/24)' in out
+    assert 'forest sevenkingdoms.local' in out
+    assert 'north.sevenkingdoms.local (NORTH)' in out
+    assert re.search(r'dc02\s+winterfell\s+192\.168\.56\.11', out)
