@@ -11,6 +11,7 @@ from goad.settings import Settings
 from goad.vmware.vmrun import Vmrun, norm_vmx
 
 Count = Optional[Union[int, str]]
+KILL_AFTER = 60   # seconds; Vmrun.running() uses the same timeout for list
 
 
 def _state(settings: Settings):
@@ -42,10 +43,15 @@ class PowerFetch:
             self.proc, self.result = None, '?'
 
     def kill(self) -> None:
-        """Stop a running fetch and wait for it to exit; the count is unknown until the next fetch."""
+        """Make sure no fetch runs: wait for it to end (vmrun list takes about a second), kill it only if it
+        hangs. Killing the WSL interop stub is not known to end vmrun.exe on Windows, so waiting comes first.
+        The count is unknown until the next fetch."""
         if self.proc is not None and self.proc.poll() is None:
-            self.proc.kill()
-            self.proc.wait()
+            try:
+                self.proc.wait(timeout=KILL_AFTER)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                self.proc.wait()
             self.proc, self.result = None, None
 
     def running(self) -> Count:

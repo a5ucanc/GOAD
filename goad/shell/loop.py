@@ -40,9 +40,12 @@ class Shell:
 
     def _run(self, words: List[str]) -> None:
         self.fetch.kill()   # never two vmrun.exe at once
-        code = self.run(words)
-        if code:
-            self.out.print(f'[dim]exit {code}[/dim]')
+        try:
+            code = self.run(words)
+            if code:
+                self.out.print(f'[dim]exit {code}[/dim]')
+        except KeyboardInterrupt:   # a second Ctrl-C just after the child exits
+            self.out.print('[dim]interrupted[/dim]')
         self.fetch.start()
 
     def _help(self) -> None:
@@ -64,6 +67,8 @@ class Shell:
         except ValueError as e:
             self.out.print(f'error: {e}')
             return True
+        if words and words[0] == 'goad':   # habit from the command line
+            words = words[1:]
         if not words:
             return True
         if words[0] in ('exit', 'quit'):

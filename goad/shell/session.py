@@ -44,7 +44,11 @@ def run_shell() -> int:
                 continue
             except EOFError:
                 break
-            if not shell.handle(line):
+            try:
+                keep = shell.handle(line)
+            except KeyboardInterrupt:   # Ctrl-C while waiting for the bar's fetch
+                continue
+            if not keep:
                 break
     finally:
         fetch.kill()

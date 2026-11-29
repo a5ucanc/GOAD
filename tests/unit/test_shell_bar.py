@@ -47,7 +47,7 @@ def test_pending_then_killed(settings, deployed):
     f.start()
     assert '…/' in bar_text(settings, f)
     f.kill()
-    assert proc.killed and proc.waited and '…/' in bar_text(settings, f)
+    assert proc.waited and "…/" in bar_text(settings, f)
 
 
 def test_start_while_running_does_not_start_another(settings, deployed):
@@ -80,3 +80,27 @@ def test_argv_is_vmrun_list(settings, deployed):
     seen = []
     PowerFetch(settings, popen=lambda argv, **k: seen.append(argv) or FakeProc()).start()
     assert seen[0][-3:] == ['-T', 'ws', 'list'] and seen[0][0].endswith('vmrun.exe')
+
+
+def test_kill_waits_for_the_fetch_to_finish(settings, deployed):
+    # killing the WSL interop stub may not end vmrun.exe on Windows: wait for it instead
+    proc = FakeProc()
+    f = PowerFetch(settings, popen=lambda *a, **k: proc)
+    f.start()
+    f.kill()
+    assert proc.waited and not proc.killed
+
+
+def test_kill_kills_a_fetch_that_hangs(settings, deployed):
+    import subprocess
+
+    class Hung(FakeProc):
+        def wait(self, timeout=None):
+            if not self.killed:
+                raise subprocess.TimeoutExpired('vmrun', timeout)
+            return super().wait()
+    proc = Hung()
+    f = PowerFetch(settings, popen=lambda *a, **k: proc)
+    f.start()
+    f.kill()
+    assert proc.killed

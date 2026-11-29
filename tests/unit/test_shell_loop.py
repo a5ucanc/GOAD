@@ -93,3 +93,18 @@ def test_child_argv_uses_goad_module(monkeypatch):
     monkeypatch.setattr(loop, 'run_child_argv', lambda argv: seen.append(argv) or 0)
     assert loop.run_child(['lab', 'creds']) == 0
     assert seen == [[sys.executable, '-m', 'goad', 'lab', 'creds']]
+
+
+def test_leading_goad_word_is_dropped(shell, log):
+    shell.handle('goad lab creds')
+    assert log == ['kill', ['lab', 'creds'], 'start']
+    log.clear()
+    shell.handle('goad creds')
+    assert log == ['kill', ['lab', 'creds'], 'start']
+
+
+def test_ctrl_c_between_commands_keeps_the_shell(shell, log):
+    def interrupted(words):
+        raise KeyboardInterrupt
+    shell.run = interrupted
+    assert shell.handle('lab status') is True
