@@ -1,6 +1,6 @@
 """Lab status, destroy, credentials and single-VM control."""
 import shutil
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Tuple
 
 from goad import GoadError
@@ -40,6 +40,9 @@ class Machine:
     ip: str
     role: str
     os: str
+    features: List[str] = field(default_factory=list)    # built-in lab roles: ca, laps
+    services: List[str] = field(default_factory=list)    # extension services: mssql, iis, exchange, ...
+    scenarios: List[str] = field(default_factory=list)   # scenarios enabled with this host as target
 
 
 @dataclass
@@ -60,7 +63,10 @@ def layout(definition: LabDef, ip_range: str) -> Tuple[List[ForestLayout], List[
     """Forests (lab.yml domain order) with their domains and hosts, and the hosts in no domain."""
     def machine(name: str) -> Machine:
         h = definition.hosts[name]
-        return Machine(name, h.hostname, definition.ip(name, ip_range), h.role, h.os)
+        features = [f for f, on in (('ca', h.ca), ('laps', h.laps)) if on]
+        enabled = [s.name for s in definition.scenarios if s.target == name]
+        return Machine(name, h.hostname, definition.ip(name, ip_range), h.role, h.os,
+                       features, list(h.services), enabled)
 
     forests: Dict[str, ForestLayout] = {}
     for d in definition.domains.values():

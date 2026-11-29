@@ -142,11 +142,14 @@ def _lab_tree(args, ctx) -> int:
     lab = _open(ctx)
     forests, standalone = lifecycle.layout(lab.definition, lab.state.ip_range)
     hosts = [h for f in forests for d in f.domains for h in d.hosts] + standalone
-    widths = [max((len(getattr(h, k)) for h in hosts), default=0) for k in ('host', 'hostname', 'ip', 'role')]
+    keys = ('hostname', 'ip', 'role', 'os')
+    widths = [max((len(getattr(h, k)) for h in hosts), default=0) for k in keys]
 
     def line(h) -> str:
-        cells = (h.host, h.hostname, h.ip, h.role)
-        return '  '.join(c.ljust(w) for c, w in zip(cells, widths)) + f'  {h.os}'
+        cells = [getattr(h, k).ljust(w) for k, w in zip(keys, widths)]
+        extras = [f'{label}: {", ".join(items)}' for label, items in
+                  (('features', h.features), ('services', h.services), ('scenarios', h.scenarios)) if items]
+        return '  '.join(cells + extras).rstrip()
 
     tree = Tree(f'lab {lab.state.lab} ({lab.state.ip_range}.0/24)')
     for forest in forests:
@@ -462,7 +465,7 @@ def build_parser() -> argparse.ArgumentParser:
     deploy.add_argument('--range', type=_ip_range, help='first three octets of the lab network, e.g. 192.168.56')
     deploy.set_defaults(command=('lab', 'deploy'))
     lab_actions.add_parser('status', help='show the lab and its VMs').set_defaults(command=('lab', 'status'))
-    lab_actions.add_parser('tree', help='show forests, domains and hosts with their hostnames and IPs') \
+    lab_actions.add_parser('tree', help='show forests, domains and hosts: IP, role, OS, features, services, scenarios') \
         .set_defaults(command=('lab', 'tree'))
     lab_actions.add_parser('creds', help='show lab accounts and passwords').set_defaults(command=('lab', 'creds'))
     lab_actions.add_parser('start', help='start all VMs and wait until ready').set_defaults(command=('lab', 'start'))

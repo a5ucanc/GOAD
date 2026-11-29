@@ -230,6 +230,19 @@ def test_layout_groups_hosts_by_forest_and_domain(lab_2forests):
     assert standalone == []
 
 
+def test_layout_lists_features_services_and_scenarios(lab_2forests):
+    from goad.lab.definition import parse_lab, shipped_lab
+    text = shipped_lab('2forests').read_text() + (
+        'extensions: [mssql]\n'
+        'scenarios:\n- {name: mssql-sysadmin, target: srv02}\n- {name: kerberoast, target: dc02}\n')
+    forests, _ = layout(parse_lab(text, 'lab.yml'), '192.168.56')
+    hosts = {h.host: h for f in forests for d in f.domains for h in d.hosts}
+    assert (hosts['dc01'].features, hosts['dc01'].services, hosts['dc01'].scenarios) == (['ca'], [], [])
+    assert hosts['srv03'].features == ['ca', 'laps'] and hosts['srv03'].services == ['mssql']
+    assert (hosts['srv02'].services, hosts['srv02'].scenarios) == (['mssql'], ['mssql-sysadmin'])
+    assert (hosts['dc02'].features, hosts['dc02'].services, hosts['dc02'].scenarios) == ([], [], ['kerberoast'])
+
+
 def test_layout_lists_unjoined_hosts_apart(lab):
     from dataclasses import replace
     definition = lab.definition
