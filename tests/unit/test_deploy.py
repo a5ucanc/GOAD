@@ -55,6 +55,7 @@ def env(settings, tmp_path, monkeypatch):
 
     monkeypatch.setattr(deploy_module, 'to_wsl', lambda p: local(p))
     removed_setup = []
+    filed = []   # (lab, vms) of each library folder update
     in_guest = set()   # IPs whose first boot finished in an earlier run: the short probe answers
 
     def wait_port(ip, port, timeout):
@@ -65,9 +66,10 @@ def env(settings, tmp_path, monkeypatch):
                     firstboot_marker=lambda vmrun, vmx: 'done', sleep=lambda s: None, wait_port=wait_port,
                     check_psrp=lambda *a: None, check_ssh=lambda *a: None,
                     remove_setup_account=lambda ip, password: removed_setup.append(ip),
-                    provision=lambda *a: False)
+                    provision=lambda *a: False,
+                    file_lab_vms=lambda runner, lab, vms, **k: filed.append((lab, dict(vms))))
     return SimpleNamespace(settings=settings, fake=CloneRunner(local), store=FakeStore(), probes=probes,
-                           local=local, removed_setup=removed_setup, in_guest=in_guest)
+                           local=local, removed_setup=removed_setup, in_guest=in_guest, filed=filed)
 
 
 def test_setup_user():
@@ -81,6 +83,7 @@ def test_fresh_deploy_runs_first_three_steps(env):
     assert state.hosts['srv02'].template == 'win2022-v1'
     clones = [a for a in env.fake.calls if a[3] == 'clone']
     assert len(clones) == 3 and '-cloneName=2domains-dc01' in [c[-1] for c in clones]
+    assert env.filed == [('2domains', {name: host.vmx for name, host in state.hosts.items()})]
     vmx = Vmx.load(env.local(r'C:\goad\lab\srv02\srv02.vmx'))
     assert vmx['guestinfo.goad.ip'] == '192.168.56.22' and vmx['guestinfo.goad.dns'] == '192.168.56.11'
     assert vmx['memsize'] == '4096' and vmx['ethernet1.vnet'] == 'VMnet2'

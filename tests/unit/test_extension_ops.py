@@ -70,7 +70,8 @@ def env(settings, deployed, tmp_path, monkeypatch):
 
     probes = Probes(is_up=lambda ip: False, firstboot_marker=lambda vmrun, vmx: 'done', sleep=lambda s: None,
                     wait_port=lambda *a: None, check_psrp=lambda *a: None, check_ssh=lambda *a: None,
-                    remove_setup_account=lambda *a: None, provision=provision)
+                    remove_setup_account=lambda *a: None, provision=provision,
+                    file_lab_vms=lambda *a, **k: None)
     runner = CloneRunner(local)
     # every VM holds base and the ext-* snapshots; a test inserts a more specific answer in front
     runner.respond(lambda a: a[3] == 'listSnapshots',

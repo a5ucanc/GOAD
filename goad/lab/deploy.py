@@ -19,6 +19,7 @@ from goad.settings import Settings
 from goad.state import STEPS, HostState, LabState, SnapshotRecord, load_state, save_state, working_lab_path
 from goad.templates.smoke import check_psrp, check_ssh, FIRSTBOOT_TIMEOUT, firstboot_marker, is_up, wait_port
 from goad.templates.store import TemplateStore, no_template_error
+from goad.vmware.library import file_lab_vms
 from goad.vmware.guestinfo import FIRSTBOOT_DONE, FIRSTBOOT_FAILED, GuestConfig, configure_hardware, lab_mac, write_guestinfo
 from goad.vmware.parallel import run_parallel
 from goad.vmware.vmrun import Vmrun, norm_vmx
@@ -43,6 +44,7 @@ class Probes:
     remove_setup_account: Callable = remove_setup_account
     run_checks: Callable = run_checks
     provision: Callable = provision
+    file_lab_vms: Callable = file_lab_vms
 
 
 def _subset(hosts: Dict[str, HostState], names: Optional[Iterable[str]]) -> Dict[str, HostState]:
@@ -75,13 +77,17 @@ def step_check(lab: Lab, store: TemplateStore, probes: Probes) -> None:
     lab.state.templates = sorted({h.template for h in hosts.values()})
 
 
-def step_clone(lab: Lab, store: TemplateStore, names: Optional[Iterable[str]] = None) -> None:
+def step_clone(lab: Lab, store: TemplateStore, probes: Probes, names: Optional[Iterable[str]] = None) -> None:
     def clone(name: str, host: HostState) -> None:
         if to_wsl(host.vmx).exists():
             return  # cloned by an earlier run
         lab.vmrun.clone_linked(store.windows_vmx(host.template), host.vmx, 'base', f'{lab.state.lab}-{name}')
 
     run_parallel(_subset(lab.state.hosts, names), clone, 'clone').raise_if_failed('clone')
+    try:
+        probes.file_lab_vms(lab.runner, lab.state.lab, lab.vms(), sleep=probes.sleep, notify=console.print)
+    except GoadError as exc:
+        console.print(f'[yellow]VMware library folder not updated: {exc}[/yellow]')
 
 
 def step_configure(lab: Lab, names: Optional[Iterable[str]] = None) -> None:
@@ -163,7 +169,7 @@ def add_hosts(lab: Lab, store: TemplateStore, probes: Probes, names: List[str]) 
                                           hostname=host.hostname, ip=lab.definition.ip(name, lab.state.ip_range))
     lab.state.templates = sorted({h.template for h in lab.state.hosts.values()})
     lab.save()
-    step_clone(lab, store, names)
+    step_clone(lab, store, probes, names)
     lab.save()
     running = set(lab.vmrun.running())
     step_configure(lab, [name for name in names
@@ -220,7 +226,7 @@ def deploy(lab_name: str, settings: Settings, runner, store: TemplateStore, ip_r
     lab = Lab(settings, runner, Vmrun(runner, settings), state, load_lab(working_lab_path(settings)))
     step_functions: Dict[str, Callable[[Lab], None]] = {
         'check': lambda l: step_check(l, store, probes),
-        'clone': lambda l: step_clone(l, store),
+        'clone': lambda l: step_clone(l, store, probes),
         'configure': step_configure,
         'firstboot': lambda l: step_firstboot(l, probes),
         'provision': lambda l: step_provision(l, probes),

@@ -12,6 +12,7 @@ from goad.lab.remote import laps_password
 from goad.lab.scenario_ops import scenario_accounts
 from goad.settings import Settings
 from goad.state import delete_state, load_state, working_lab_path
+from goad.vmware.library import remove_lab_folder
 from goad.vmware.parallel import run_parallel
 from goad.vmware.vmrun import Vmrun, VmrunError, norm_vmx
 
@@ -92,6 +93,10 @@ def destroy(settings: Settings, runner, yes: bool) -> None:
     if not confirm(f'Destroy lab {state.lab} and delete its VMs?', yes):
         raise GoadError('cancelled')
     delete_vms(settings, Vmrun(runner, settings), {name: host.vmx for name, host in state.hosts.items()})
+    try:
+        remove_lab_folder(runner, state.lab, [host.vmx for host in state.hosts.values()])
+    except GoadError as exc:
+        print(f'VMware library folder not removed: {exc}')
     delete_state(settings)
 
 

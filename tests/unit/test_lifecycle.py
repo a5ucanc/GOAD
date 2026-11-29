@@ -20,6 +20,14 @@ def local_paths(monkeypatch, tmp_path):
     return local
 
 
+@pytest.fixture(autouse=True)
+def library(monkeypatch):
+    """Records each VMware library folder removal instead of editing inventory.vmls."""
+    removed = []
+    monkeypatch.setattr(lifecycle_module, 'remove_lab_folder', lambda runner, lab, vmxs: removed.append((lab, list(vmxs))))
+    return removed
+
+
 def test_status_power(lab, fake):
     fake.respond(lambda a: a[3] == 'list', Result(0, f'Total running VMs: 1\n{lab.vms()["dc01"]}\n', ''))
     rows = {r.host: r for r in status(lab)}
@@ -27,13 +35,14 @@ def test_status_power(lab, fake):
     assert rows['srv02'].ip == '192.168.56.22'
 
 
-def test_destroy_half_deployed(settings, fake):
+def test_destroy_half_deployed(settings, fake, library):
     save_state(settings, LabState(lab='2domains', ip_range='192.168.56', step='check',
                                   hosts={'dc01': HostState(r'C:\goad\lab\dc01\dc01.vmx', 'win2025-v1', 'kingslanding', '192.168.56.10')}))
     fake.respond(lambda a: a[3] == 'deleteVM', Result(1, 'Error: The file does not exist', ''))
     destroy(settings, fake, yes=True)
     assert any(a[3] == 'deleteVM' for a in fake.calls)
     assert load_state(settings) is None
+    assert library == [('2domains', [r'C:\goad\lab\dc01\dc01.vmx'])]
 
 
 def test_destroy_empty_hosts(settings, fake):
