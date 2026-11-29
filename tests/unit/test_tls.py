@@ -37,7 +37,7 @@ def _handshake(behaviour):
         what = behaviour[host]
         if isinstance(what, OSError):
             raise what
-        if what == 'intercepted' and context is not None:
+        if what == 'intercepted':
             raise _verify_error()
         return LEAF_DER
     return handshake
@@ -45,14 +45,12 @@ def _handshake(behaviour):
 
 def test_probe_ok():
     result = probe('a', CTX, handshake=_handshake({'a': 'ok'}))
-    assert result.status == 'ok' and result.leaf_pem is None
+    assert result.status == 'ok'
 
 
-def test_probe_intercepted_returns_leaf_pem():
+def test_probe_intercepted():
     result = probe('a', CTX, handshake=_handshake({'a': 'intercepted'}))
-    assert result.status == 'intercepted'
-    assert result.leaf_pem.startswith('-----BEGIN CERTIFICATE-----')
-    assert 'self-signed certificate' in result.detail
+    assert result.status == 'intercepted' and 'self-signed certificate' in result.detail
 
 
 def test_probe_network_error():
@@ -67,23 +65,20 @@ def test_detect_mixed_error_and_intercepted():
     assert [r.host for r in results] == ['a', 'b', 'c']
 
 
-def test_main_detect_writes_leaves(monkeypatch, tmp_path):
-    (tmp_path / 'leaf-old.pem').write_text('stale')
+def test_main_detect_prints_intercepted(monkeypatch, capsys):
     monkeypatch.setattr(tls, 'mozilla_cadata', lambda: '')
     monkeypatch.setattr(tls, '_context', lambda cadata=None: CTX)
-    monkeypatch.setattr(tls, 'detect', lambda context: [
-        Probe('a', 'error', 'unreachable'), Probe('b', 'intercepted', 'x', ssl.DER_cert_to_PEM_cert(LEAF_DER))])
-    assert main(['detect', '--out', str(tmp_path / 'sub')]) == 0
-    assert (tmp_path / 'sub' / 'leaf-b.pem').read_text().startswith('-----BEGIN CERTIFICATE-----')
-    assert main(['detect', '--out', str(tmp_path)]) == 0
-    assert not (tmp_path / 'leaf-old.pem').exists()
+    monkeypatch.setattr(tls, 'detect', lambda context: [Probe('a', 'error', 'unreachable'), Probe('b', 'intercepted', 'x')])
+    assert main(['detect']) == 0
+    out = capsys.readouterr().out
+    assert 'a: error unreachable' in out and 'b: intercepted x' in out
 
 
-def test_main_detect_all_errors_exit_2(monkeypatch, tmp_path):
+def test_main_detect_all_errors_exit_2(monkeypatch):
     monkeypatch.setattr(tls, 'mozilla_cadata', lambda: '')
     monkeypatch.setattr(tls, '_context', lambda cadata=None: CTX)
     monkeypatch.setattr(tls, 'detect', lambda context: [Probe('a', 'error', 'x'), Probe('b', 'error', 'y')])
-    assert main(['detect', '--out', str(tmp_path)]) == 2
+    assert main(['detect']) == 2
 
 
 def test_main_check_fails_on_intercepted(monkeypatch, capsys):

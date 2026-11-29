@@ -1,11 +1,12 @@
 """Detect TLS interception (a corporate proxy re-signing HTTPS) from WSL.
 
 Standard library only, and no goad imports: goad.sh runs this file as
-`python3 -I goad/host/tls.py detect --out DIR` before the venv exists.
+`python3 -I goad/host/tls.py detect` before the venv exists.
 
-    detect --out DIR   verify against the Mozilla roots only; save the leaf of each
-                       intercepted host as DIR/leaf-<host>.pem. Exit 2 if no host answered.
-    check              verify against the system store. Exit 1 unless every host verifies.
+    detect   verify against the Mozilla roots only; print `<host>: <status> <detail>` per host.
+             Exit 2 if no host answered. setup.ps1 then finds the root of each intercepted host
+             with its own handshake on Windows (the proxy's intermediate is only sent by the server).
+    check    verify against the system store. Exit 1 unless every host verifies.
 """
 import argparse
 import socket
@@ -22,8 +23,8 @@ HOSTS: Tuple[str, ...] = ('pypi.org', 'files.pythonhosted.org', 'galaxy.ansible.
 MOZILLA_DIR = '/usr/share/ca-certificates/mozilla'
 TIMEOUT = 10
 
-# (host, context) -> leaf certificate DER; context None means no verification
-Handshake = Callable[[str, Optional[ssl.SSLContext]], bytes]
+# (host, context) -> leaf certificate DER; raises on a verify or network error
+Handshake = Callable[[str, ssl.SSLContext], bytes]
 
 
 @dataclass(frozen=True)
@@ -31,14 +32,9 @@ class Probe:
     host: str
     status: str   # 'ok' | 'intercepted' | 'error'
     detail: str
-    leaf_pem: Optional[str] = None
 
 
-def real_handshake(host: str, context: Optional[ssl.SSLContext]) -> bytes:
-    if context is None:
-        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        context.check_hostname = False
-        context.verify_mode = ssl.CERT_NONE
+def real_handshake(host: str, context: ssl.SSLContext) -> bytes:
     with socket.create_connection((host, 443), timeout=TIMEOUT) as sock:
         with context.wrap_socket(sock, server_hostname=host) as tls:
             return tls.getpeercert(binary_form=True)
@@ -64,12 +60,7 @@ def probe(host: str, context: ssl.SSLContext, handshake: Handshake = real_handsh
         handshake(host, context)
         return Probe(host, 'ok', '')
     except ssl.SSLCertVerificationError as e:
-        detail = getattr(e, 'verify_message', None) or str(e)
-        try:
-            der = handshake(host, None)
-        except OSError as again:
-            return Probe(host, 'error', f'{detail}; unverified retry failed: {again}')
-        return Probe(host, 'intercepted', detail, ssl.DER_cert_to_PEM_cert(der))
+        return Probe(host, 'intercepted', getattr(e, 'verify_message', None) or str(e))
     except OSError as e:
         return Probe(host, 'error', str(e))
 
@@ -87,7 +78,7 @@ def _print(results: List[Probe]) -> None:
 def main(argv: List[str]) -> int:
     parser = argparse.ArgumentParser(prog='tls.py')
     sub = parser.add_subparsers(dest='command', required=True)
-    sub.add_parser('detect').add_argument('--out', required=True)
+    sub.add_parser('detect')
     sub.add_parser('check')
     args = parser.parse_args(argv)
 
@@ -98,13 +89,6 @@ def main(argv: List[str]) -> int:
 
     results = detect(_context(mozilla_cadata()))
     _print(results)
-    out = Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
-    for old in out.glob('leaf-*.pem'):
-        old.unlink()
-    for result in results:
-        if result.leaf_pem:
-            (out / f'leaf-{result.host}.pem').write_text(result.leaf_pem)
     return 2 if all(r.status == 'error' for r in results) else 0
 
 
