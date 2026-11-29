@@ -1,15 +1,19 @@
+import configparser
 import json
 import os
 import re
 import shutil
+import ssl
+import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, List, Optional
+from typing import Callable, List, Optional, Tuple
 
 import yaml
 
 from goad.host.paths import ansible_bin, to_wsl
 from goad.host.runner import Runner
+from goad.host.tls import Probe, detect
 from goad.settings import Settings, resolve_packer
 
 MIN_PACKER = (1, 11)
@@ -137,4 +141,71 @@ def run_checks(runner: Runner, settings: Settings, need_packer: bool, need_ansib
         checks.append(Check('ca_certs', bool(certs),
                             f'{len(certs)} certificate(s) in {settings.ca_certs_dir}' if certs
                             else f'no .cer/.crt files in {settings.ca_certs_dir}'))
+    return checks
+
+
+MIN_PYTHON = (3, 11)
+SETUP_HINT = './goad.sh --setup'
+
+
+def _read_wslconfig() -> Optional[str]:
+    """Text of %USERPROFILE%\\.wslconfig on the Windows side, or None."""
+    profile = Runner().run(['cmd.exe', '/c', 'echo', '%USERPROFILE%'], timeout=30).stdout.strip()
+    try:
+        path = to_wsl(profile) / '.wslconfig'
+    except Exception:
+        return None
+    return path.read_text(encoding='utf-8', errors='replace') if path.is_file() else None
+
+
+def _system_probes() -> List[Probe]:
+    return detect(ssl.create_default_context())
+
+
+def _networking_mode(runner: Runner, wslconfig: Callable[[], Optional[str]]) -> str:
+    result = runner.run(['wslinfo', '--networking-mode'], timeout=30)
+    if result.code == 0 and result.stdout.strip():
+        return result.stdout.strip().lower()
+    text = wslconfig()
+    if not text:
+        return 'nat'
+    parser = configparser.ConfigParser(strict=False, interpolation=None)
+    try:
+        parser.read_string(text.lstrip('\ufeff'))
+    except configparser.Error:
+        return 'nat'
+    return parser.get('wsl2', 'networkingmode', fallback='nat').strip().lower()
+
+
+def wsl_checks(runner: Runner, version: Tuple[int, int] = tuple(sys.version_info[:2]),
+               which: Callable[[str], Optional[str]] = shutil.which,
+               wslconfig: Callable[[], Optional[str]] = _read_wslconfig,
+               tls_probes: Callable[[], List[Probe]] = _system_probes) -> List[Check]:
+    """WSL-side checks for goad check: Python, sshpass, WSL networking mode, HTTPS trust."""
+    checks: List[Check] = []
+    shown = f'Python {version[0]}.{version[1]}'
+    checks.append(Check('python', tuple(version) >= MIN_PYTHON, shown if tuple(version) >= MIN_PYTHON else
+                        f'{shown}, need Python >= 3.11: use Ubuntu 24.04 or Debian 13 as the WSL distro, '
+                        f'then {SETUP_HINT}'))
+
+    sshpass = which('sshpass')
+    checks.append(Check('sshpass', sshpass is not None,
+                        sshpass or f'sshpass not found (Linux extensions need it): {SETUP_HINT}'))
+
+    mode = _networking_mode(runner, wslconfig)
+    checks.append(Check('wsl network', mode == 'nat', mode if mode == 'nat' else
+                        f'WSL networking is {mode}, need nat (mirrored hides the VMware host-only adapters): '
+                        f'{SETUP_HINT}, then wsl --shutdown'))
+
+    probes = tls_probes()
+    intercepted = [p.host for p in probes if p.status == 'intercepted']
+    errors = [f'{p.host}: {p.detail}' for p in probes if p.status == 'error']
+    if intercepted:
+        detail = (f'{", ".join(intercepted)}: certificate not trusted in WSL (TLS interception?): '
+                  f'{SETUP_HINT}')
+    elif errors:
+        detail = '; '.join(errors)
+    else:
+        detail = f'{len(probes)} hosts verified'
+    checks.append(Check('https', not intercepted and not errors, detail))
     return checks

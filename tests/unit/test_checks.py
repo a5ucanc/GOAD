@@ -3,7 +3,7 @@ from collections import namedtuple
 
 from goad.cli import Context, main
 from goad.host.checks import Check, run_checks
-from goad.host.runner import Result
+from goad.host.runner import FakeRunner, Result
 
 IPCONFIG = '''Windows IP Configuration\r
 \r
@@ -79,6 +79,7 @@ def test_ca_certs_found(fake, settings):
 def test_check_command_exit_code(monkeypatch):
     from goad.host.checks import Check
     monkeypatch.setattr('goad.cli.make_context', lambda: Context(settings=None, runner=None))
+    monkeypatch.setattr('goad.host.checks.wsl_checks', lambda *a, **k: [])
     monkeypatch.setattr('goad.host.checks.run_checks', lambda *a, **k: [Check('vmrun', True, 'ok')])
     assert main(['check']) == 0
     monkeypatch.setattr('goad.host.checks.run_checks', lambda *a, **k: [Check('vmnet', False, 'missing')])
@@ -129,3 +130,74 @@ def test_7zip_only_reported_when_asked(fake, settings):
     missing = run_checks(fake, settings, False, need_7zip=True, exists=lambda p: True,
                          disk_usage=lambda p: Usage(0, 0, 500 * GB), sevenzip_path=lambda: None)
     assert [c for c in missing if c.name == '7zip'] == [Check('7zip', False, '7-Zip not found: winget install 7zip.7zip')]
+
+
+def _wsl(fake, version=(3, 12), which=lambda name: '/usr/bin/' + name, wslinfo=None, wslconfig=None,
+         probes=()):
+    from goad.host.checks import wsl_checks
+    if wslinfo is None:
+        fake.respond(lambda a: a[0] == 'wslinfo', Result(127, '', 'not found'))
+    else:
+        fake.respond(lambda a: a[0] == 'wslinfo', Result(0, wslinfo + '\n', ''))
+    return {c.name: c for c in wsl_checks(fake, version=version, which=which, wslconfig=lambda: wslconfig,
+                                          tls_probes=lambda: list(probes))}
+
+
+def test_python_too_old(fake):
+    check = _wsl(fake, version=(3, 10))['python']
+    assert not check.ok and '3.11' in check.detail
+
+
+def test_python_ok(fake):
+    assert _wsl(fake)['python'].ok
+
+
+def test_sshpass_missing_hint(fake):
+    check = _wsl(fake, which=lambda name: None)['sshpass']
+    assert not check.ok and './goad.sh --setup' in check.detail
+
+
+def test_wsl_network_from_wslinfo_mirrored(fake):
+    check = _wsl(fake, wslinfo='mirrored')['wsl network']
+    assert not check.ok and 'mirrored' in check.detail
+
+
+def test_wsl_network_wslinfo_nat(fake):
+    assert _wsl(fake, wslinfo='nat')['wsl network'].ok
+
+
+def test_wsl_network_wslconfig_fallback(fake):
+    assert not _wsl(fake, wslconfig='[wsl2]\nnetworkingMode=mirrored\n')['wsl network'].ok
+    assert _wsl(FakeRunner(), wslconfig=None)['wsl network'].ok
+    assert _wsl(FakeRunner(), wslconfig='[wsl2]\nmemory=8GB\n')['wsl network'].ok
+
+
+def test_wsl_network_from_wslconfig_bom_crlf(fake):
+    assert not _wsl(fake, wslconfig='﻿[wsl2]\r\nnetworkingmode=Mirrored\r\n')['wsl network'].ok
+
+
+def test_https_intercepted_names_hosts(fake):
+    from goad.host.tls import Probe
+    check = _wsl(fake, probes=[Probe('pypi.org', 'ok', ''), Probe('github.com', 'intercepted', 'self-signed')])['https']
+    assert not check.ok and 'github.com' in check.detail and 'pypi.org' not in check.detail
+
+
+def test_https_error_names_host(fake):
+    from goad.host.tls import Probe
+    check = _wsl(fake, probes=[Probe('github.com', 'error', 'timed out')])['https']
+    assert not check.ok and 'github.com' in check.detail and 'timed out' in check.detail
+
+
+def test_https_ok(fake):
+    from goad.host.tls import Probe
+    assert _wsl(fake, probes=[Probe('pypi.org', 'ok', '')])['https'].ok
+
+
+def test_check_command_includes_wsl_checks(monkeypatch):
+    from goad.host.checks import Check
+    monkeypatch.setattr('goad.cli.make_context', lambda: Context(settings=None, runner=None))
+    monkeypatch.setattr('goad.host.checks.run_checks', lambda *a, **k: [Check('vmrun', True, 'ok')])
+    monkeypatch.setattr('goad.host.checks.wsl_checks', lambda *a, **k: [Check('sshpass', False, 'missing')])
+    assert main(['check']) == 1
+    monkeypatch.setattr('goad.host.checks.wsl_checks', lambda *a, **k: [Check('sshpass', True, 'ok')])
+    assert main(['check']) == 0
