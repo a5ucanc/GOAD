@@ -23,22 +23,48 @@ This branch (`goad-v2`) is a rewrite. The original multi-provider GOAD lives on 
 
 ## Host requirements
 
+These stay manual:
+
 - Windows with VMware Workstation 17.6 or later (26.x tested).
-- WSL2 in **NAT** networking mode (mirrored mode hides the VMware host-only adapters).
-- Packer 1.11 or later on Windows (`winget install Hashicorp.Packer`). goad finds `packer.exe` on PATH
-  or in the winget package folder.
-- A host-only network `VMnet2` with subnet `192.168.56.0/24`. Create it once in Virtual Network Editor
-  (it needs admin); goad checks it but never creates it.
+- WSL2 with Debian 13 or Ubuntu 24.04 (goad needs Python 3.11 or later; Ubuntu 22.04 has 3.10).
 - About 100 GB free on the drive that holds the templates.
 
 ## Install
 
+In WSL:
+
 ```bash
-python3 -m venv ~/.goad/v2
-~/.goad/v2/bin/pip install -e .
-~/.goad/v2/bin/ansible-galaxy collection install -r ansible/requirements.yml
-~/.goad/v2/bin/goad check
+git clone https://github.com/a5ucanc/GOAD.git -b goad-v2
+cd GOAD
+./goad.sh --setup     # one UAC prompt and one sudo prompt, each only when there is work to do
+./goad.sh --link      # optional: run it as `goad` from anywhere
 ```
+
+`--setup` ends with `goad check`. It is safe to re-run: steps that are already done are skipped. Re-run it
+after pulling a new version, to pick up new dependencies.
+
+What setup changes:
+
+- Windows (elevated, `setup.ps1`): installs Packer and 7-Zip with winget; creates the host-only network
+  `VMnet2` (`192.168.56.0/24`, no DHCP) unless it exists; switches `networkingMode=mirrored` to `nat` in
+  `%USERPROFILE%\.wslconfig` (mirrored mode hides the VMware host-only adapters; a `.wslconfig.bak` is
+  kept, and you run `wsl --shutdown` afterwards); exports the root CA of an intercepting proxy to
+  `C:\goad\certs`.
+- WSL (sudo): installs `python3-venv`, `sshpass`, `ca-certificates` and `openssl` when missing, and trusts
+  the proxy's root CA.
+- The venv at `~/.goad/v2` with goad and the Ansible collections, and `ca_certs_dir` in
+  `~/.goad/config.yml` when a CA was exported.
+
+An existing `VMnet2` on another subnet is never changed: setup stops and tells you. Existing keys in
+`~/.goad/config.yml` are never changed either.
+
+**Corporate proxies.** Networks that re-sign HTTPS (Cato, Zscaler and similar) break pip, Ansible Galaxy
+and downloads inside the lab VMs unless their root CA is trusted. Setup checks a few download hosts from
+WSL; when their certificates do not verify against the public roots, it takes the proxy's root from the
+Windows certificate store, trusts it in WSL, and points `ca_certs_dir` at it so every template trusts it
+too. Nothing is vendor-specific. If you change networks, re-run `./goad.sh --setup`.
+
+Logs of the Windows side: `C:\goad\setup\check.log` and `C:\goad\setup\setup.log`.
 
 ## Configuration
 
@@ -88,7 +114,7 @@ goad> creds
 - Each command runs as its own `goad` process: Ctrl-C stops that command and returns to the prompt.
   `exit`, `quit` or Ctrl-D leave the shell.
 
-After upgrading an existing install, run `./goad.sh --setup` once to install `prompt_toolkit`.
+After upgrading an existing install, re-run `./goad.sh --setup`.
 
 ## Templates
 
