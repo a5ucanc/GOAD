@@ -248,6 +248,10 @@ goad lab provision --tags laps,adcs      # a tag selects whole plays; the connec
   its whole setup again).
 - Each run writes `~/.goad/logs/provision-<date>.log`. It ends with the `PLAY RECAP` and a per-role
   duration table (the `profile_roles` callback), for example `forest ---- 1280.16s` on a fresh 2forests deploy.
+- On a terminal, provisioning shows a live view: the current play and task, a per-host ok/changed count,
+  and the failed tasks with their messages at the end. The full Ansible output goes only to the log.
+  `goad --verbose lab provision` (or `GOAD_VERBOSE=1`) shows the raw Ansible output instead.
+  Output that is not a terminal always gets the raw output.
 - Hosts with `laps: true` get native Windows LAPS. `goad lab creds` reads the current password from the
   domain controller with `Get-LapsADPassword` and shows it in the `local <host> (LAPS)` row. When the
   DC cannot be reached, the row says `unavailable: ...`.

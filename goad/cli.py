@@ -435,6 +435,7 @@ def _ip_range(value: str) -> str:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog='goad', description='Deploy and maintain one Active Directory lab on VMware Workstation.')
     parser.add_argument('--version', action='version', version=f'goad {__version__}')
+    parser.add_argument('-v', '--verbose', action='store_true', help='show the raw Ansible output, not the progress view')
     groups = parser.add_subparsers(dest='group', required=True, metavar='{check,template,lab,snapshot,scenario,extension,vm}')
 
     check = groups.add_parser('check', help='check the host: VMware, Packer, lab network, disk, CA certificates')
@@ -544,6 +545,8 @@ def main(argv: Optional[list] = None) -> int:
             return 1
         return run_shell()
     args = build_parser().parse_args(argv)
+    if args.verbose:
+        os.environ['GOAD_VERBOSE'] = '1'
     try:
         return HANDLERS[args.command](args, make_context())
     except NeedsConfirmation as e:

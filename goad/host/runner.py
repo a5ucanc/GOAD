@@ -35,9 +35,11 @@ class Runner:
         subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, start_new_session=True)
 
-    def stream(self, argv: List[str], log_path: Path, env: Optional[Dict[str, str]] = None) -> int:
+    def stream(self, argv: List[str], log_path: Path, env: Optional[Dict[str, str]] = None,
+               sink: Optional[Callable[[str], bool]] = None) -> int:
         """Run a long command, echoing each output line to the terminal and to log_path. Returns the exit code.
-        env: extra environment variables, merged over the current environment."""
+        env: extra environment variables, merged over the current environment.
+        sink: gets each line instead of the terminal; a True return keeps that line out of the log."""
         log_path.parent.mkdir(parents=True, exist_ok=True)
         with open(log_path, 'a', encoding='utf-8') as log:
             try:
@@ -48,8 +50,12 @@ class Runner:
                 log.write(f'{e}\n')
                 return 127
             for line in process.stdout:
-                sys.stdout.write(line)
-                sys.stdout.flush()
+                if sink is not None:
+                    if sink(line):
+                        continue
+                else:
+                    sys.stdout.write(line)
+                    sys.stdout.flush()
                 log.write(line)
                 log.flush()  # the log is followed live while a build runs
             return process.wait()
@@ -75,5 +81,6 @@ class FakeRunner(Runner):
     def spawn(self, argv: List[str]) -> None:
         self.calls.append(list(argv))
 
-    def stream(self, argv: List[str], log_path: Path, env: Optional[Dict[str, str]] = None) -> int:
+    def stream(self, argv: List[str], log_path: Path, env: Optional[Dict[str, str]] = None,
+               sink: Optional[Callable[[str], bool]] = None) -> int:
         return self.run(argv).code

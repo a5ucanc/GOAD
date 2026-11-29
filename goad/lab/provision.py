@@ -1,4 +1,6 @@
 """Provision: check the working lab.yml against the deployed hosts, then run ansible-playbook."""
+import os
+import sys
 from datetime import datetime
 from pathlib import Path
 from typing import List, Optional
@@ -12,6 +14,7 @@ from goad.settings import Settings
 from goad.state import LabState, log_dir
 
 PLAYBOOK = REPO / 'ansible' / 'site.yml'
+CALLBACKS = REPO / 'ansible' / 'callback_plugins'
 ANSIBLE_ENV = {'ANSIBLE_CALLBACKS_ENABLED': 'ansible.posix.profile_roles', 'ANSIBLE_HOST_KEY_CHECKING': 'False',
                'ANSIBLE_DISPLAY_SKIPPED_HOSTS': 'False', 'ANSIBLE_RETRY_FILES_ENABLED': 'False'}
 _TAIL = 'destroy and redeploy to change hosts'
@@ -44,8 +47,25 @@ def check_compatible(lab: LabDef, state: LabState) -> None:
             raise GoadError(f'host {name}: os changed from {deployed_os} to {h.os}: {tail}')
 
 
+def show_progress() -> bool:
+    """The live view needs a terminal; GOAD_VERBOSE=1 (goad --verbose) asks for the raw Ansible output."""
+    return sys.stdout.isatty() and os.environ.get('GOAD_VERBOSE') != '1'
+
+
+def _run(runner: Runner, argv: List[str], log: Path, title: str, progress: bool) -> int:
+    if not progress:
+        return runner.stream(argv, log, env=ANSIBLE_ENV)
+    from goad.lab.progress import ProgressView
+    env = {**ANSIBLE_ENV, 'ANSIBLE_CALLBACKS_ENABLED': ANSIBLE_ENV['ANSIBLE_CALLBACKS_ENABLED'] + ',goad_events',
+           'ANSIBLE_CALLBACK_PLUGINS': str(CALLBACKS)}
+    with ProgressView(title) as view:
+        code = runner.stream(argv, log, env=env, sink=view.handle)
+    view.report_failures()
+    return code
+
+
 def provision(settings: Settings, runner: Runner, lab: LabDef, state: LabState,
-              tags: Optional[List[str]] = None, playbook: Path = PLAYBOOK) -> bool:
+              tags: Optional[List[str]] = None, playbook: Path = PLAYBOOK, progress: Optional[bool] = None) -> bool:
     if not playbook.exists():
         return False
     check_compatible(lab, state)
@@ -54,7 +74,8 @@ def provision(settings: Settings, runner: Runner, lab: LabDef, state: LabState,
     if tags:
         argv += ['--tags', ','.join(tags)]
     log = log_dir(settings) / f'provision-{datetime.now().strftime("%Y%m%d-%H%M%S")}.log'
-    code = runner.stream(argv, log, env=ANSIBLE_ENV)
+    title = f'provision --tags {",".join(tags)}' if tags else 'provision'
+    code = _run(runner, argv, log, title, show_progress() if progress is None else progress)
     if code != 0:
         raise GoadError(f'ansible-playbook failed (exit {code}): see {log}')
     return True
