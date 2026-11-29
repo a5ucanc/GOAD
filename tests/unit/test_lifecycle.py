@@ -37,7 +37,7 @@ def test_status_power(lab, fake):
 
 def test_destroy_half_deployed(settings, fake, library):
     save_state(settings, LabState(lab='2domains', ip_range='192.168.56', step='check',
-                                  hosts={'dc01': HostState(r'C:\goad\lab\dc01\dc01.vmx', 'win2025-v1', 'kingslanding', '192.168.56.10')}))
+                                  hosts={'dc01': HostState(r'C:\goad\lab\dc01\dc01.vmx', 'win2025-v1', 'dc01', '192.168.56.10')}))
     fake.respond(lambda a: a[3] == 'deleteVM', Result(1, 'Error: The file does not exist', ''))
     destroy(settings, fake, yes=True)
     assert any(a[3] == 'deleteVM' for a in fake.calls)
@@ -131,15 +131,15 @@ def test_creds_skips_scenario_rows_when_catalogue_fails(lab, monkeypatch):
 def test_creds_laps_row(lab_2forests):
     rows = creds(lab_2forests, laps=lambda ip, pw, host: f'{ip}/{host}')
     row = next(r for r in rows if r.scope == 'local srv03 (LAPS)')
-    assert row.password == '192.168.56.12/braavos'
+    assert row.password == '192.168.56.12/srv03'
     assert next(r for r in rows if r.scope == 'local srv02').password == 'Aa1234567890!'
 
 
 def test_creds_laps_unavailable(lab_2forests):
     def fail(*_):
-        raise GoadError('no LAPS password for braavos')
+        raise GoadError('no LAPS password for srv03')
     row = next(r for r in creds(lab_2forests, laps=fail) if r.scope.endswith('(LAPS)'))
-    assert row.password == 'unavailable: no LAPS password for braavos'
+    assert row.password == 'unavailable: no LAPS password for srv03'
 
 
 def test_console_spawns_vmware(lab, fake):
@@ -224,8 +224,8 @@ def test_layout_groups_hosts_by_forest_and_domain(lab_2forests):
     assert [(d.name, d.netbios) for d in seven.domains] == [('sevenkingdoms.local', 'SEVENKINGDOMS'),
                                                             ('north.sevenkingdoms.local', 'NORTH')]
     north = seven.domains[1]
-    assert north.hosts == [Machine('dc02', 'winterfell', '192.168.56.11', 'dc', 'win2025'),
-                           Machine('srv02', 'castelblack', '192.168.56.22', 'server', 'win2022')]
+    assert north.hosts == [Machine('dc02', 'dc02', '192.168.56.11', 'dc', 'win2025'),
+                           Machine('srv02', 'srv02', '192.168.56.22', 'server', 'win2022')]
     assert [h.host for h in forests[1].domains[0].hosts] == ['dc03', 'srv03']
     assert standalone == []
 

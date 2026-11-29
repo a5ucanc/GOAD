@@ -15,7 +15,7 @@ This branch (`goad-v2`) is a rewrite. The original multi-provider GOAD lives on 
 | Part | State |
 |------|-------|
 | Host checks, VM templates (`goad check`, `goad template ...`) | available |
-| Labs `1domain` (dc01 kingslanding, srv02 castelblack), `2domains`, `2forests` (`goad lab ...`, `goad snapshot ...`) | available |
+| Labs `1domain` (dc01, srv02), `2domains`, `2forests` (`goad lab ...`, `goad snapshot ...`) | available |
 | Release gate (2domains) | accepted 2026-11-23 with one deploy 40 s over the limit, see docs/release-gate/ |
 | Scenarios (57, one YAML file each in `scenarios/`; 5 need an extension) | available |
 | Extensions | available |
@@ -141,7 +141,7 @@ goad scenario disable kerberoast --target dc01      # --target needed if enabled
 - `goad snapshot list` has a Scenarios column. `goad lab creds` also lists scenario users.
 - Five scenarios need an extension (`goad scenario list` says which): `mssql-sysadmin`, `mssql-impersonate-login`,
   `mssql-impersonate-user` (extension `mssql`; srv02, or `--target srv03` on 2forests), `mssql-linked` (`mssql`,
-  2forests only: links castelblack to braavos) and `iis-upload` (extension `iis`). `enable` refuses until the
+  2forests only: links srv02 to srv03) and `iis-upload` (extension `iis`). `enable` refuses until the
   extension is installed.
 
 ## Extensions

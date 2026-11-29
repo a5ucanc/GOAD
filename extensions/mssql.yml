@@ -1,4 +1,4 @@
-description: "SQL Server Express on castelblack (and braavos on 2forests), SSMS on castelblack"
+description: "SQL Server Express on srv02 (and srv03 on 2forests), SSMS on srv02"
 # No VM: the mssql role installs SQL Server on the hosts whose services list mssql. SQL Server runs as
 # the domain user sql_svc of its host's domain. No vulnerable settings: the mssql scenarios add those.
 credentials:

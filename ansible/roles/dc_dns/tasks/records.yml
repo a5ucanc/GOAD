@@ -1,5 +1,5 @@
 # Covers this DC's own nat records and the glue records a child domain promotion writes into the
-# parent zone (WINTERFELL.north -> nat address of the child DC). Runs from main.yml after promotion
+# parent zone (DC02.north -> nat address of the child DC). Runs from main.yml after promotion
 # and again on the forest-root DC at the start of play `trust`, after the child domains exist.
 - name: Remove A records of non-lab addresses
   ansible.windows.win_powershell:

@@ -1,11 +1,11 @@
 # iis
 
 - Extension name : `iis`
-- Description : Install IIS on srv02 castelblack of a `-Base` lab (no new VM)
+- Description : Install IIS on srv02 of a `-Base` lab (no new VM)
 - Compatibility  : GOAD-Base / GOAD-Light-Base
 - Providers : every provider of the lab (no VM)
 
-- Hosts : srv02 castelblack
+- Hosts : srv02
 - Capabilities : `iis: [srv02]`
 
 ```

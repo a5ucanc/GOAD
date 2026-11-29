@@ -135,7 +135,7 @@ def test_mssql_linked_links_srv02_to_srv03():
     base = parse_lab(_ext_text('2forests'), '2forests')
     lab = parse_lab(_with(_ext_text('2forests'), 'mssql-linked', 'srv02'), '2forests')
     assert lab.hosts['srv02'].services['mssql']['linked'] == [
-        {'name': 'BRAAVOS', 'remote': 'srv03', 'local_login': 'NORTH\\scn-sql-link', 'remote_login': 'sa'}]
+        {'name': 'SRV03', 'remote': 'srv03', 'local_login': 'NORTH\\scn-sql-link', 'remote_login': 'sa'}]
     assert lab.hosts['srv03'].services == base.hosts['srv03'].services
     assert lab.domains['north.sevenkingdoms.local'].users['scn-sql-link'].password == 'Aa1234567890!'
 
@@ -196,7 +196,7 @@ def test_constrained_deleg_any():
     lab, _ = _enabled('constrained-deleg-any')
     u = _user(lab, 'sevenkingdoms.local', 'scn-cdany-svc')
     assert u.spns == ('HTTP/scn-cdany.sevenkingdoms.local',)
-    assert u.delegation.constrained == ('CIFS/kingslanding.sevenkingdoms.local', 'CIFS/kingslanding')
+    assert u.delegation.constrained == ('CIFS/dc01.sevenkingdoms.local', 'CIFS/dc01')
     assert u.delegation.protocol_transition and not u.delegation.unconstrained
 
 
@@ -208,7 +208,7 @@ def test_unconstrained_computer():
 def test_constrained_deleg_kerb():
     lab, target = _enabled('constrained-deleg-kerb')
     d = lab.hosts[target].delegation
-    assert d.constrained == ('HTTP/winterfell.north.sevenkingdoms.local', 'HTTP/winterfell')
+    assert d.constrained == ('HTTP/dc02.north.sevenkingdoms.local', 'HTTP/dc02')
     assert not d.protocol_transition and not d.unconstrained
 
 

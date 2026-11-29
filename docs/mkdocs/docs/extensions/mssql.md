@@ -5,7 +5,7 @@
 - Compatibility  : GOAD-Base / GOAD-Light-Base
 - Providers : every provider of the lab (no VM)
 
-- Hosts : srv02 castelblack (SQL Server + SSMS), and srv03 braavos on GOAD-Base
+- Hosts : srv02 (SQL Server + SSMS), and srv03 on GOAD-Base
 - Capabilities : GOAD-Base `mssql: [srv02, srv03]`, `mssql_link: [srv02]`; GOAD-Light-Base `mssql: [srv02]`
 - Accounts : `sa` / `Aa1234567890!`, service account `sql_svc` / `Aa1234567890!` (no SPN) in each domain with a SQL Server
 

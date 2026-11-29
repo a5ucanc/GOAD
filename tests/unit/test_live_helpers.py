@@ -13,7 +13,7 @@ def clock(monkeypatch):
 
 
 def test_wait_logon_retries_until_the_logon_works(monkeypatch, clock):
-    answers = [RuntimeError('401'), RuntimeError('401'), 'kingslanding']
+    answers = [RuntimeError('401'), RuntimeError('401'), 'dc01']
 
     def psrp(ip, user, script, password=helpers.PASSWORD):
         answer = answers.pop(0)

@@ -283,4 +283,4 @@ def test_lab_tree_prints_forests_domains_hosts(cli, deployed, capsys):
     assert 'lab 2domains (192.168.56.0/24)' in out
     assert 'forest sevenkingdoms.local' in out
     assert 'north.sevenkingdoms.local (NORTH)' in out
-    assert re.search(r'dc02\s+winterfell\s+192\.168\.56\.11', out)
+    assert re.search(r'dc02\s+dc02\s+192\.168\.56\.11', out)

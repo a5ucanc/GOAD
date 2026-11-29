@@ -17,9 +17,9 @@ def test_shipped_labs_load():
 def test_2forests_host_map():
     lab = load_lab(shipped_lab('2forests'))
     assert {h: (d.hostname, d.octet, d.os) for h, d in lab.hosts.items()} == {
-        'dc01': ('kingslanding', 10, 'win2025'), 'dc02': ('winterfell', 11, 'win2025'),
-        'dc03': ('meereen', 12, 'win2025'), 'srv02': ('castelblack', 22, 'win2022'),
-        'srv03': ('braavos', 23, 'win2022')}
+        'dc01': ('dc01', 10, 'win2025'), 'dc02': ('dc02', 11, 'win2025'),
+        'dc03': ('dc03', 12, 'win2025'), 'srv02': ('srv02', 22, 'win2022'),
+        'srv03': ('srv03', 23, 'win2022')}
     assert lab.domains['essos.local'].trust == 'sevenkingdoms.local'
     assert lab.templates_needed() == ['win2022', 'win2025']
 
@@ -40,8 +40,8 @@ def test_unknown_shipped_lab_rejected():
 @pytest.mark.parametrize('mutate, message', [
     (lambda d: d['hosts']['srv02'].update(octet=10), 'octet'),
     (lambda d: d['hosts']['srv02'].update(octet=250), 'octet'),
-    (lambda d: d['hosts']['srv02'].update(hostname='castelblack-north'), 'hostname'),
-    (lambda d: d['hosts']['srv02'].update(hostname='KINGSLANDING'), 'hostname'),
+    (lambda d: d['hosts']['srv02'].update(hostname='srv02-north-seven'), 'hostname'),
+    (lambda d: d['hosts']['srv02'].update(hostname='DC01'), 'hostname'),
     (lambda d: d['hosts']['srv02'].update(os='win10'), 'os'),
     (lambda d: d['hosts']['srv02'].update(role='linux'), 'role'),
     (lambda d: d['hosts']['srv02'].update(domain='nope.local'), 'domain'),
@@ -79,11 +79,11 @@ BASE = {
                         'groups': {'Dothraki': {'scope': 'global'}}},
     },
     'hosts': {
-        'dc01': {'hostname': 'kingslanding', 'os': 'win2025', 'role': 'dc', 'domain': 'sevenkingdoms.local', 'octet': 10, 'cpus': 2, 'memory': 4096},
-        'dc02': {'hostname': 'winterfell', 'os': 'win2025', 'role': 'dc', 'domain': 'north.sevenkingdoms.local', 'octet': 11, 'cpus': 2, 'memory': 4096},
-        'dc03': {'hostname': 'meereen', 'os': 'win2025', 'role': 'dc', 'domain': 'essos.local', 'octet': 12, 'cpus': 2, 'memory': 4096},
-        'srv02': {'hostname': 'castelblack', 'os': 'win2022', 'role': 'server', 'domain': 'north.sevenkingdoms.local', 'octet': 22, 'cpus': 2, 'memory': 4096},
-        'srv03': {'hostname': 'braavos', 'os': 'win2022', 'role': 'server', 'domain': 'essos.local', 'octet': 23, 'cpus': 2, 'memory': 4096,
+        'dc01': {'hostname': 'dc01', 'os': 'win2025', 'role': 'dc', 'domain': 'sevenkingdoms.local', 'octet': 10, 'cpus': 2, 'memory': 4096},
+        'dc02': {'hostname': 'dc02', 'os': 'win2025', 'role': 'dc', 'domain': 'north.sevenkingdoms.local', 'octet': 11, 'cpus': 2, 'memory': 4096},
+        'dc03': {'hostname': 'dc03', 'os': 'win2025', 'role': 'dc', 'domain': 'essos.local', 'octet': 12, 'cpus': 2, 'memory': 4096},
+        'srv02': {'hostname': 'srv02', 'os': 'win2022', 'role': 'server', 'domain': 'north.sevenkingdoms.local', 'octet': 22, 'cpus': 2, 'memory': 4096},
+        'srv03': {'hostname': 'srv03', 'os': 'win2022', 'role': 'server', 'domain': 'essos.local', 'octet': 23, 'cpus': 2, 'memory': 4096,
                   'laps': True, 'ca': True},
     },
 }
@@ -319,22 +319,22 @@ def test_user_and_host_primitives_parse():
     lab = _lab((ESSOS + ('users',), {
         'svc.kerb': {**SVC, 'password': 'Bb1!', 'spns': ['MSSQLSvc/svc-kerb.essos.local:1433']},
         'asrep': {**SVC, 'preauth': False},
-        'svc.any': {**SVC, 'delegation': {'constrained': ['CIFS/meereen.essos.local', 'CIFS/meereen'],
+        'svc.any': {**SVC, 'delegation': {'constrained': ['CIFS/dc03.essos.local', 'CIFS/dc03'],
                                           'protocol_transition': True}},
         'svc.unc': {**SVC, 'delegation': {'unconstrained': True}}}),
         (ESSOS + ('groups', 'Dothraki', 'groups'), ['Administrators', 'Khals']),
         (ESSOS + ('groups', 'Khals'), {'scope': 'global'}),
-        (SRV03 + ('delegation',), {'constrained': ['HTTP/meereen.essos.local']}))
+        (SRV03 + ('delegation',), {'constrained': ['HTTP/dc03.essos.local']}))
     users = lab.domains['essos.local'].users
     assert users['svc.kerb'].password == 'Bb1!' and users['svc.kerb'].spns == ('MSSQLSvc/svc-kerb.essos.local:1433',)
     assert users['svc.kerb'].preauth is True and users['svc.kerb'].delegation is None
     assert users['asrep'].preauth is False and users['asrep'].password is None and users['asrep'].spns == ()
-    assert users['svc.any'].delegation == DelegationDef(constrained=('CIFS/meereen.essos.local', 'CIFS/meereen'),
+    assert users['svc.any'].delegation == DelegationDef(constrained=('CIFS/dc03.essos.local', 'CIFS/dc03'),
                                                         protocol_transition=True)
     assert users['svc.unc'].delegation == DelegationDef(unconstrained=True)
     assert lab.domains['essos.local'].groups['Dothraki'].groups == ('Administrators', 'Khals')
     assert lab.domains['essos.local'].groups['Khals'].groups == ()
-    assert lab.hosts['srv03'].delegation == DelegationDef(constrained=('HTTP/meereen.essos.local',))
+    assert lab.hosts['srv03'].delegation == DelegationDef(constrained=('HTTP/dc03.essos.local',))
     assert lab.hosts['srv02'].delegation is None
 
 

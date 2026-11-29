@@ -10,7 +10,7 @@ all:
         netbios: SEVENKINGDOMS
         dn: DC=sevenkingdoms,DC=local
         dc: dc01
-        dc_hostname: kingslanding.sevenkingdoms.local
+        dc_hostname: dc01.sevenkingdoms.local
         dc_ip: 192.168.56.10
         parent: null
         forest_root: sevenkingdoms.local
@@ -193,7 +193,7 @@ all:
         netbios: NORTH
         dn: DC=north,DC=sevenkingdoms,DC=local
         dc: dc02
-        dc_hostname: winterfell.north.sevenkingdoms.local
+        dc_hostname: dc02.north.sevenkingdoms.local
         dc_ip: 192.168.56.11
         parent: sevenkingdoms.local
         forest_root: sevenkingdoms.local
@@ -348,7 +348,7 @@ all:
       hosts:
         dc01:
           ansible_host: 192.168.56.10
-          hostname: kingslanding
+          hostname: dc01
           domain: sevenkingdoms.local
           netbios: SEVENKINGDOMS
           goad_settings:
@@ -381,7 +381,7 @@ all:
           laps_schema: false
         dc02:
           ansible_host: 192.168.56.11
-          hostname: winterfell
+          hostname: dc02
           domain: north.sevenkingdoms.local
           netbios: NORTH
           goad_settings:
@@ -412,7 +412,7 @@ all:
           laps_schema: false
         srv02:
           ansible_host: 192.168.56.22
-          hostname: castelblack
+          hostname: srv02
           domain: north.sevenkingdoms.local
           netbios: NORTH
           goad_settings:
@@ -454,7 +454,7 @@ all:
       hosts:
         dc01:
           ansible_host: 192.168.56.10
-          hostname: kingslanding
+          hostname: dc01
           domain: sevenkingdoms.local
           netbios: SEVENKINGDOMS
           goad_settings:
@@ -487,7 +487,7 @@ all:
           laps_schema: false
         dc02:
           ansible_host: 192.168.56.11
-          hostname: winterfell
+          hostname: dc02
           domain: north.sevenkingdoms.local
           netbios: NORTH
           goad_settings:
@@ -520,7 +520,7 @@ all:
       hosts:
         srv02:
           ansible_host: 192.168.56.22
-          hostname: castelblack
+          hostname: srv02
           domain: north.sevenkingdoms.local
           netbios: NORTH
           goad_settings:
@@ -555,7 +555,7 @@ all:
       hosts:
         dc01:
           ansible_host: 192.168.56.10
-          hostname: kingslanding
+          hostname: dc01
           domain: sevenkingdoms.local
           netbios: SEVENKINGDOMS
           goad_settings:
@@ -590,7 +590,7 @@ all:
       hosts:
         dc02:
           ansible_host: 192.168.56.11
-          hostname: winterfell
+          hostname: dc02
           domain: north.sevenkingdoms.local
           netbios: NORTH
           goad_settings:
@@ -623,7 +623,7 @@ all:
       hosts:
         srv02:
           ansible_host: 192.168.56.22
-          hostname: castelblack
+          hostname: srv02
           domain: north.sevenkingdoms.local
           netbios: NORTH
           goad_settings:

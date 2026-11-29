@@ -114,7 +114,7 @@ MSSQL_PROBES = {
                                         "AND t.name = 'dbo'", '1'),
     'mssql-linked': ('srv02', "SELECT COUNT(*) FROM sys.servers s JOIN sys.linked_logins l ON s.server_id = "
                               "l.server_id JOIN sys.server_principals p ON l.local_principal_id = p.principal_id "
-                              "WHERE s.name = 'BRAAVOS' AND s.is_linked = 1 AND s.data_source = 'braavos.essos.local' "
+                              "WHERE s.name = 'SRV03' AND s.is_linked = 1 AND s.data_source = 'srv03.essos.local' "
                               "AND p.name = 'NORTH\\scn-sql-link' AND l.remote_name = 'sa'", '1'),
 }
 # Values of a probe on a lab without its scenario.

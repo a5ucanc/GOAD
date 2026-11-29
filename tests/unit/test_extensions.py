@@ -198,7 +198,7 @@ def test_mssql_extension_lists_sql_svc_credential():
 
 def _svc(services):
     return shipped_lab('2forests').read_text().replace(
-        "srv03: {hostname: braavos,", "srv03: {services: {mssql: {}}, hostname: braavos,").replace(
+        "srv03: {hostname: srv03,", "srv03: {services: {mssql: {}}, hostname: srv03,").replace(
         "octet: 22,", f"octet: 22, services: {services},")
 
 
@@ -222,13 +222,13 @@ def test_service_options_validated(services, message):
 def test_service_options_accepted():
     lab = parse_lab(_svc("{mssql: {ssms: true, sysadmins: ['NORTH\\a'], impersonate_login: [{login: sa, grantee: 'NORTH\\b'}], "
                          "impersonate_user: [{database: msdb, user: dbo, grantee: 'NORTH\\c'}], "
-                         "linked: [{name: BRAAVOS, remote: srv03, local_login: 'NORTH\\d', remote_login: sa}]}, "
+                         "linked: [{name: SRV03, remote: srv03, local_login: 'NORTH\\d', remote_login: sa}]}, "
                          "iis: {upload: true}}"), 'lab.yml')
     assert lab.hosts['srv02'].services['iis'] == {'upload': True}
 
 
 # Global Constraints: key -> (hostname, os, role, domain, octet, cpus, memory)
-VM_HOSTS = {'ws01': ('casterlyrock', 'win11', 'workstation', 'sevenkingdoms.local', 31, 2, 4096),
+VM_HOSTS = {'ws01': ('ws01', 'win11', 'workstation', 'sevenkingdoms.local', 31, 2, 4096),
             'lx01': ('lx01', 'ubuntu2404', 'linux', 'sevenkingdoms.local', 32, 1, 1024),
             'kali': ('kali', 'kali', 'linux', None, 99, 2, 4096)}
 
@@ -269,7 +269,7 @@ def test_ws01_is_hardened(name):
     assert settings['defender.asr_psexec_wmi'] == 'block'
     assert settings['powershell.execution_policy'] == 'remotesigned'
     assert settings['host.tier'] == '2'
-    assert 'casterlyrock' in render_inventory(lab, '192.168.56')['all']['vars']['goad_domains'][
+    assert 'ws01' in render_inventory(lab, '192.168.56')['all']['vars']['goad_domains'][
         'sevenkingdoms.local']['laps_hosts']
 
 
@@ -348,7 +348,7 @@ def test_exchange_extension(name):
     h = lab.hosts['srv01']
     # Global Constraints
     assert (h.hostname, h.os, h.role, h.domain, h.octet, h.cpus, h.memory) == (
-        'the-eyrie', 'win2022', 'server', 'sevenkingdoms.local', 21, 4, 12288)
+        'srv01', 'win2022', 'server', 'sevenkingdoms.local', 21, 4, 12288)
     assert h.services == {'exchange': {}}
     # main's data/config.json: the Arryn users, lysa local admin, Arryn on RDP
     assert h.local_groups == {'Administrators': ('SEVENKINGDOMS\\lysa.arryn',),

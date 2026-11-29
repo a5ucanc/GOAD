@@ -1,4 +1,4 @@
-description: "Hardened Windows 11 workstation casterlyrock, joined to sevenkingdoms.local"
+description: "Hardened Windows 11 workstation ws01, joined to sevenkingdoms.local"
 # Port of main's extensions/ws01: tywin and jaime local admins, Lannister on RDP, LAPS, and the
 # security list enable_run_as_ppl, asr (LSASS stealing, PSExec and WMI) and powershell_restrict
 # expressed as settings. Tier 2: the workstation tier of the base labs' tiering.
@@ -6,7 +6,7 @@ labs:
   1domain: &ws01
     hosts:
       ws01:
-        hostname: casterlyrock
+        hostname: ws01
         os: win11
         role: workstation
         domain: sevenkingdoms.local

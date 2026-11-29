@@ -30,10 +30,10 @@ def client(monkeypatch):
 
 def test_laps_password_returns_stripped_output(client):
     client.result = ('  S3cret!pass\r\n', None, False)
-    assert laps_password('10.0.5.12', 'Aa1234567890!', 'braavos') == 'S3cret!pass'
+    assert laps_password('10.0.5.12', 'Aa1234567890!', 'srv03') == 'S3cret!pass'
     (_, server, kwargs), (_, script) = client.calls
     assert server == '10.0.5.12' and kwargs['username'] == 'Administrator' and kwargs['password'] == 'Aa1234567890!'
-    assert script == "(Get-LapsADPassword -Identity 'braavos' -AsPlainText).Password"
+    assert script == "(Get-LapsADPassword -Identity 'srv03' -AsPlainText).Password"
 
 
 def test_laps_password_doubles_single_quotes_in_hostname(client):
@@ -45,12 +45,12 @@ def test_laps_password_doubles_single_quotes_in_hostname(client):
 @pytest.mark.parametrize('result', [('', None, False), ('   \n', None, False), ('pw', None, True)])
 def test_laps_password_refuses_empty_output_or_errors(client, result):
     client.result = result
-    with pytest.raises(GoadError, match='no LAPS password for braavos'):
-        laps_password('10.0.5.12', 'pw', 'braavos')
+    with pytest.raises(GoadError, match='no LAPS password for srv03'):
+        laps_password('10.0.5.12', 'pw', 'srv03')
 
 
 def test_laps_password_wraps_connection_failure(client):
     client.error = ConnectionError('refused')
-    with pytest.raises(GoadError, match='no LAPS password for braavos') as info:
-        laps_password('10.0.5.12', 'pw', 'braavos')
+    with pytest.raises(GoadError, match='no LAPS password for srv03') as info:
+        laps_password('10.0.5.12', 'pw', 'srv03')
     assert isinstance(info.value.__cause__, ConnectionError)

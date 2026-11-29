@@ -103,7 +103,7 @@ def test_1domain_has_srv02():
     lab = load_lab(shipped_lab('1domain'))
     h = lab.hosts['srv02']
     assert (h.hostname, h.os, h.role, h.domain, h.octet, h.cpus, h.memory) == \
-        ('castelblack', 'win2022', 'server', 'sevenkingdoms.local', 22, 2, 4096)
+        ('srv02', 'win2022', 'server', 'sevenkingdoms.local', 22, 2, 4096)
     assert h.local_groups == {'Administrators': ('SEVENKINGDOMS\\T1-ServerAdmins',),
                               'Remote Desktop Users': ('SEVENKINGDOMS\\Lannister',)}
     assert lab.effective_settings('srv02')['defender.asr_lsass'] == 'block'

@@ -10,7 +10,7 @@ all:
         netbios: SEVENKINGDOMS
         dn: DC=sevenkingdoms,DC=local
         dc: dc01
-        dc_hostname: kingslanding.sevenkingdoms.local
+        dc_hostname: dc01.sevenkingdoms.local
         dc_ip: 192.168.56.10
         parent: null
         forest_root: sevenkingdoms.local
@@ -196,7 +196,7 @@ all:
         netbios: NORTH
         dn: DC=north,DC=sevenkingdoms,DC=local
         dc: dc02
-        dc_hostname: winterfell.north.sevenkingdoms.local
+        dc_hostname: dc02.north.sevenkingdoms.local
         dc_ip: 192.168.56.11
         parent: sevenkingdoms.local
         forest_root: sevenkingdoms.local
@@ -350,7 +350,7 @@ all:
         netbios: ESSOS
         dn: DC=essos,DC=local
         dc: dc03
-        dc_hostname: meereen.essos.local
+        dc_hostname: dc03.essos.local
         dc_ip: 192.168.56.12
         parent: null
         forest_root: essos.local
@@ -483,13 +483,13 @@ all:
             - Dragons
             sensitive: false
         laps_hosts:
-        - braavos
+        - srv03
   children:
     windows:
       hosts:
         dc01:
           ansible_host: 192.168.56.10
-          hostname: kingslanding
+          hostname: dc01
           domain: sevenkingdoms.local
           netbios: SEVENKINGDOMS
           goad_settings:
@@ -523,7 +523,7 @@ all:
           laps_schema: false
         dc02:
           ansible_host: 192.168.56.11
-          hostname: winterfell
+          hostname: dc02
           domain: north.sevenkingdoms.local
           netbios: NORTH
           goad_settings:
@@ -554,7 +554,7 @@ all:
           laps_schema: false
         dc03:
           ansible_host: 192.168.56.12
-          hostname: meereen
+          hostname: dc03
           domain: essos.local
           netbios: ESSOS
           goad_settings:
@@ -585,7 +585,7 @@ all:
           laps_schema: true
         srv02:
           ansible_host: 192.168.56.22
-          hostname: castelblack
+          hostname: srv02
           domain: north.sevenkingdoms.local
           netbios: NORTH
           goad_settings:
@@ -616,7 +616,7 @@ all:
           local_user: Administrator
         srv03:
           ansible_host: 192.168.56.23
-          hostname: braavos
+          hostname: srv03
           domain: essos.local
           netbios: ESSOS
           goad_settings:
@@ -659,7 +659,7 @@ all:
       hosts:
         dc01:
           ansible_host: 192.168.56.10
-          hostname: kingslanding
+          hostname: dc01
           domain: sevenkingdoms.local
           netbios: SEVENKINGDOMS
           goad_settings:
@@ -693,7 +693,7 @@ all:
           laps_schema: false
         dc02:
           ansible_host: 192.168.56.11
-          hostname: winterfell
+          hostname: dc02
           domain: north.sevenkingdoms.local
           netbios: NORTH
           goad_settings:
@@ -724,7 +724,7 @@ all:
           laps_schema: false
         dc03:
           ansible_host: 192.168.56.12
-          hostname: meereen
+          hostname: dc03
           domain: essos.local
           netbios: ESSOS
           goad_settings:
@@ -757,7 +757,7 @@ all:
       hosts:
         srv02:
           ansible_host: 192.168.56.22
-          hostname: castelblack
+          hostname: srv02
           domain: north.sevenkingdoms.local
           netbios: NORTH
           goad_settings:
@@ -788,7 +788,7 @@ all:
           local_user: Administrator
         srv03:
           ansible_host: 192.168.56.23
-          hostname: braavos
+          hostname: srv03
           domain: essos.local
           netbios: ESSOS
           goad_settings:
@@ -824,7 +824,7 @@ all:
       hosts:
         dc01:
           ansible_host: 192.168.56.10
-          hostname: kingslanding
+          hostname: dc01
           domain: sevenkingdoms.local
           netbios: SEVENKINGDOMS
           goad_settings:
@@ -858,7 +858,7 @@ all:
           laps_schema: false
         dc03:
           ansible_host: 192.168.56.12
-          hostname: meereen
+          hostname: dc03
           domain: essos.local
           netbios: ESSOS
           goad_settings:
@@ -891,7 +891,7 @@ all:
       hosts:
         dc02:
           ansible_host: 192.168.56.11
-          hostname: winterfell
+          hostname: dc02
           domain: north.sevenkingdoms.local
           netbios: NORTH
           goad_settings:
@@ -924,7 +924,7 @@ all:
       hosts:
         srv02:
           ansible_host: 192.168.56.22
-          hostname: castelblack
+          hostname: srv02
           domain: north.sevenkingdoms.local
           netbios: NORTH
           goad_settings:
@@ -955,7 +955,7 @@ all:
           local_user: Administrator
         srv03:
           ansible_host: 192.168.56.23
-          hostname: braavos
+          hostname: srv03
           domain: essos.local
           netbios: ESSOS
           goad_settings:

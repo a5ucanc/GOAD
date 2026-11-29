@@ -27,9 +27,9 @@ def test_placeholders_dc02():
     assert v['{domain}'] == 'north.sevenkingdoms.local'
     assert v['{netbios}'] == 'NORTH'
     assert v['{dc}'] == 'dc02'
-    assert v['{dc_fqdn}'] == 'winterfell.north.sevenkingdoms.local'
+    assert v['{dc_fqdn}'] == 'dc02.north.sevenkingdoms.local'
     assert v['{target}'] == 'dc02'
-    assert v['{target_hostname}'] == 'winterfell'
+    assert v['{target_hostname}'] == 'dc02'
     assert '{other_forest}' not in v
 
 

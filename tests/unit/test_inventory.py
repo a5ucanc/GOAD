@@ -16,7 +16,7 @@ def test_inventory_groups():
     assert set(children['dc']['hosts']) == {'dc01', 'dc02'}
     srv02 = children['server']['hosts']['srv02']
     assert {k: srv02[k] for k in ('ansible_host', 'hostname', 'domain')} == {
-        'ansible_host': '192.168.56.22', 'hostname': 'castelblack', 'domain': 'north.sevenkingdoms.local'}
+        'ansible_host': '192.168.56.22', 'hostname': 'srv02', 'domain': 'north.sevenkingdoms.local'}
     assert children['windows']['vars']['ansible_connection'] == 'psrp'
     assert inv['all']['vars']['ansible_password'] == 'Aa1234567890!'
 
@@ -41,10 +41,10 @@ def test_inventory_domains():
     assert domains['north.sevenkingdoms.local']['forest_root'] == 'sevenkingdoms.local'
     assert domains['essos.local']['trusts'] == ['sevenkingdoms.local'] and domains['sevenkingdoms.local']['trusts'] == ['essos.local']
     assert domains['essos.local']['trust'] == 'sevenkingdoms.local' and domains['sevenkingdoms.local']['trust'] is None
-    assert domains['essos.local']['laps_hosts'] == ['braavos']
+    assert domains['essos.local']['laps_hosts'] == ['srv03']
     assert {'name': 'tyron.lannister', 'domain': 'sevenkingdoms.local'} in domains['essos.local']['groups']['DragonsFriends']['members']
     assert domains['sevenkingdoms.local']['users']['tywin.lannister']['path'] == 'OU=Crownlands,DC=sevenkingdoms,DC=local'
-    assert domains['sevenkingdoms.local']['dc_hostname'] == 'kingslanding.sevenkingdoms.local'
+    assert domains['sevenkingdoms.local']['dc_hostname'] == 'dc01.sevenkingdoms.local'
 
 
 def test_inventory_play_groups():
@@ -70,9 +70,9 @@ def test_inventory_emits_user_extras_only_when_set():
     essos['users'] = {
         'plain': {'firstname': 'P', 'surname': 'P'},
         'svc': {'firstname': 'S', 'surname': 'V', 'password': 'Bb1!', 'spns': ['HTTP/svc.essos.local'],
-                'preauth': False, 'delegation': {'constrained': ['CIFS/meereen'], 'protocol_transition': True}},
+                'preauth': False, 'delegation': {'constrained': ['CIFS/dc03'], 'protocol_transition': True}},
         'unc': {'firstname': 'U', 'surname': 'N', 'delegation': {'unconstrained': True}}}
-    data['hosts']['srv03']['delegation'] = {'constrained': ['HTTP/meereen.essos.local']}
+    data['hosts']['srv03']['delegation'] = {'constrained': ['HTTP/dc03.essos.local']}
     from goad.lab.definition import parse_lab
     domains = render_inventory(parse_lab(yaml.safe_dump(data), 'lab.yml'), '192.168.56')['all']['vars']['goad_domains']
     users = domains['essos.local']['users']
@@ -80,14 +80,14 @@ def test_inventory_emits_user_extras_only_when_set():
         assert key not in users['plain']
     assert users['svc']['password'] == 'Bb1!' and users['svc']['spns'] == ['HTTP/svc.essos.local']
     assert users['svc']['preauth'] is False
-    assert users['svc']['delegation'] == {'unconstrained': False, 'constrained': ['CIFS/meereen'],
+    assert users['svc']['delegation'] == {'unconstrained': False, 'constrained': ['CIFS/dc03'],
                                           'protocol_transition': True}
     assert users['unc']['delegation'] == {'unconstrained': True, 'constrained': [], 'protocol_transition': False}
     assert 'password' not in users['unc'] and 'preauth' not in users['unc']
     assert domains['essos.local']['groups']['Khals']['member_of'] == ['Administrators']
     assert 'member_of' not in domains['essos.local']['groups']['Dothraki']
     assert domains['essos.local']['computers'] == {
-        'braavos': {'unconstrained': False, 'constrained': ['HTTP/meereen.essos.local'], 'protocol_transition': False}}
+        'srv03': {'unconstrained': False, 'constrained': ['HTTP/dc03.essos.local'], 'protocol_transition': False}}
     assert 'computers' not in domains['sevenkingdoms.local'] and 'computers' not in domains['north.sevenkingdoms.local']
 
 
@@ -108,7 +108,7 @@ def test_inventory_emits_acls_and_gpos_only_when_set():
         {'principal': 'attacker', 'right': 'GenericWrite', 'object': 'gpo:scn-gpo'}]
     domains = render_inventory(parse_lab(yaml.safe_dump(data), 'lab.yml'), '192.168.56')['all']['vars']['goad_domains']
     assert domains['essos.local']['acls'] == [
-        {'principal': 'attacker', 'right': 'GenericAll', 'inherit': 'none', 'kind': 'computer', 'name': 'braavos$'},
+        {'principal': 'attacker', 'right': 'GenericAll', 'inherit': 'none', 'kind': 'computer', 'name': 'srv03$'},
         {'principal': 'SEVENKINGDOMS\\tywin', 'right': 'WriteDacl', 'inherit': 'all', 'kind': 'ou', 'name': 'Vale'},
         {'principal': 'Everyone', 'right': 'ReadAll', 'inherit': 'none', 'kind': 'domain', 'name': ''},
         {'principal': 'attacker', 'right': 'GenericWrite', 'inherit': 'none', 'kind': 'gpo', 'name': 'scn-gpo'}]

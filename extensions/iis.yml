@@ -1,4 +1,4 @@
-description: "IIS web server and management features on castelblack"
+description: "IIS web server and management features on srv02"
 # No VM: the iis role installs IIS with a default index.html on the hosts whose services list iis.
 labs:
   1domain: &srv02

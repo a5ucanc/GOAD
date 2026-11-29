@@ -24,7 +24,7 @@ def laps_row(settings, runner) -> str:
     assert len(rows) == 1, rows
     password = rows[0].password
     assert password != PASSWORD and not password.startswith('unavailable'), password
-    assert psrp(SRV03, '.\\Administrator', 'hostname', password=password).lower() == 'braavos'
+    assert psrp(SRV03, '.\\Administrator', 'hostname', password=password).lower() == 'srv03'
     return password
 
 
@@ -47,7 +47,7 @@ def check_content() -> None:
                  '$t = Get-ADTrust -Identity sevenkingdoms.local; "$($t.Direction) $($t.ForestTransitive)"')
     assert trust == 'BiDirectional True', trust
     addresses = psrp(SRV02, 'Administrator',
-                     '(Resolve-DnsName kingslanding.sevenkingdoms.local -Type A).IPAddress').splitlines()
+                     '(Resolve-DnsName dc01.sevenkingdoms.local -Type A).IPAddress').splitlines()
     assert addresses == [DC01], addresses
     binding = psrp(DC02, 'Administrator', '(Get-ItemProperty HKLM:\\SYSTEM\\CurrentControlSet\\Services\\NTDS\\'
                    'Parameters -Name LdapEnforceChannelBinding).LdapEnforceChannelBinding')

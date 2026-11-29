@@ -6,7 +6,7 @@ from goad.state import (HostState, LabState, SnapshotRecord, delete_state, load_
 
 def test_round_trip(settings):
     state = LabState(lab='2domains', ip_range='192.168.56', step='clone',
-                     hosts={'dc01': HostState(r'C:\goad\lab\dc01\dc01.vmx', 'win2025-v1', 'kingslanding', '192.168.56.10')},
+                     hosts={'dc01': HostState(r'C:\goad\lab\dc01\dc01.vmx', 'win2025-v1', 'dc01', '192.168.56.10')},
                      templates=['win2025-v1'],
                      snapshots=[SnapshotRecord('base', '2026-11-21T10:00:00Z', '', 'name: 2domains\n')],
                      current='base', durations={'clone': 12.5})

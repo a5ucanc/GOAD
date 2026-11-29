@@ -336,7 +336,7 @@ Tooling installed by scenarios stays: the `ADCSTemplate` PowerShell module, `C:\
 
 Nobody is denied network logon on a DC, because every account needs LDAP, SYSVOL and Group Policy there. T0 keeps network logon on tier 1 because GOAD provisions member servers as a domain admin over WinRM. The built-in `Administrator` is in no tier group, so it is never restricted.
 
-`kerberos.rc4` also sets `msDS-SupportedEncryptionTypes` on every trust object (`objectClass=trustedDomain` under `CN=System,<domain DN>`) when it runs on a DC: `24` (AES128 + AES256) for `disabled`, `28` (RC4 + AES) for `enabled`. Without it, inter-realm referrals across the `sevenkingdoms.local` / `essos.local` forest trust fall back to RC4 and fail once RC4 is disabled. This has not yet been checked on a live lab. To check it on `GOAD-Base`, log on as a `sevenkingdoms.local` user and run `klist get cifs/meereen.essos.local`: it must return an AES ticket.
+`kerberos.rc4` also sets `msDS-SupportedEncryptionTypes` on every trust object (`objectClass=trustedDomain` under `CN=System,<domain DN>`) when it runs on a DC: `24` (AES128 + AES256) for `disabled`, `28` (RC4 + AES) for `enabled`. Without it, inter-realm referrals across the `sevenkingdoms.local` / `essos.local` forest trust fall back to RC4 and fail once RC4 is disabled. This has not yet been checked on a live lab. To check it on `GOAD-Base`, log on as a `sevenkingdoms.local` user and run `klist get cifs/dc03.essos.local`: it must return an AES ticket.
 
 ## How to write a scenario
 
