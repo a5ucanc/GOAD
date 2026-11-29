@@ -29,6 +29,41 @@ def test_confirm_tty_reads_answer(monkeypatch):
     assert confirm('Delete?', yes=False) is True
 
 
+def test_no_args_without_tty_is_usage_error(monkeypatch):
+    monkeypatch.setattr('sys.stdin.isatty', lambda: False)
+    with pytest.raises(SystemExit) as e:
+        main([])
+    assert e.value.code == 2
+
+
+def test_no_args_with_tty_opens_shell(monkeypatch):
+    monkeypatch.setattr('sys.stdin.isatty', lambda: True)
+    monkeypatch.setattr('sys.stdout.isatty', lambda: True)
+    monkeypatch.setattr('goad.shell.session.run_shell', lambda: 7)
+    assert main([]) == 7
+
+
+def test_missing_prompt_toolkit_hint(monkeypatch, capsys):
+    import builtins
+    real = builtins.__import__
+
+    def fake(name, *a, **k):
+        if name.startswith('goad.shell.session') or name.startswith('prompt_toolkit'):
+            raise ImportError(name)
+        return real(name, *a, **k)
+    monkeypatch.setattr('sys.stdin.isatty', lambda: True)
+    monkeypatch.setattr('sys.stdout.isatty', lambda: True)
+    monkeypatch.setattr(builtins, '__import__', fake)
+    assert main([]) == 1
+    assert 'the goad shell needs prompt_toolkit: run goad.sh --setup' in capsys.readouterr().err
+
+
+def test_bare_lab_action_is_shell_only():
+    with pytest.raises(SystemExit) as e:
+        main(['creds'])
+    assert e.value.code == 2
+
+
 def test_needs_confirmation_exit_code(monkeypatch, capsys):
     def handler(args, ctx):
         raise NeedsConfirmation('Delete template win2025-v1?')

@@ -534,6 +534,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Optional[list] = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if not argv and sys.stdin.isatty() and sys.stdout.isatty():
+        try:
+            from goad.shell.session import run_shell
+        except ImportError:
+            err.print('the goad shell needs prompt_toolkit: run goad.sh --setup')
+            return 1
+        return run_shell()
     args = build_parser().parse_args(argv)
     try:
         return HANDLERS[args.command](args, make_context())

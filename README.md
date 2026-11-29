@@ -19,6 +19,7 @@ This branch (`goad-v2`) is a rewrite. The original multi-provider GOAD lives on 
 | Release gate (2domains) | accepted 2026-11-23 with one deploy 40 s over the limit, see docs/release-gate/ |
 | Scenarios (57, one YAML file each in `scenarios/`; 5 need an extension) | available |
 | Extensions | available |
+| Interactive shell (`goad` with no arguments) | available |
 
 ## Host requirements
 
@@ -64,6 +65,30 @@ Ubuntu 24.04 live server.
 
 If your network intercepts TLS (a corporate proxy with its own root CA), export that root certificate
 into a folder and set `ca_certs_dir`. Every `.cer` / `.crt` file in it is trusted by every template.
+
+## Interactive shell
+
+Run `goad` with no arguments in a terminal to open the `goad>` prompt:
+
+```
+$ goad
+goad 2.0.0. Tab completes, help lists commands, Ctrl-D quits.
+goad> scenario enable esc1 --target dc01
+goad> creds
+```
+
+- Tab completes commands, options and real values: scenarios and their valid targets, extensions that
+  apply (for `add`) or are installed (for `remove`), VMs, snapshots and templates. Each shows its help.
+- `help` lists the commands; `help <command>` prints that command's `-h`.
+- The `lab` actions work without `lab`: `start`, `status`, `tree`, `creds`, `reset`, ...
+  (only inside the shell; on the command line it stays `goad lab creds`).
+- History is kept in `~/.goad/history`; the grey hint completes a line from it (Right arrow accepts).
+- The bottom bar shows the lab, how many of its VMs run, and the current snapshot. It refreshes after each
+  command.
+- Each command runs as its own `goad` process: Ctrl-C stops that command and returns to the prompt.
+  `exit`, `quit` or Ctrl-D leave the shell.
+
+After upgrading an existing install, run `./goad.sh --setup` once to install `prompt_toolkit`.
 
 ## Templates
 
