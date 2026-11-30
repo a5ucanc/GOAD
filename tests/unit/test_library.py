@@ -51,18 +51,17 @@ def setup(tmp_path, monkeypatch, gui=()):
     return fake, path
 
 
-def test_files_vms_under_goad_lab(tmp_path, monkeypatch):
+def test_files_vms_under_goad(tmp_path, monkeypatch):
     fake, path = setup(tmp_path, monkeypatch)
     file_lab_vms(fake, '2forests', VMS, sleep=lambda s: None, notify=lambda m: None)
     inv = Inventory.load(path)
     root = inv.folder('goad')
-    lab = inv.folder('2forests', root)
-    assert root == 8 and lab == 9
-    assert inv.get(root, 'ParentID') == '0' and inv.get(lab, 'ParentID') == '8'
-    assert inv.get(lab, 'UUID').startswith('folder:')
-    assert inv.get(2, 'ParentID') == '9'                       # existing entry moved
+    assert root == 8 and inv.folder('2forests', root) is None   # no per-lab subfolder
+    assert inv.get(root, 'ParentID') == '0'
+    assert inv.get(root, 'UUID').startswith('folder:')
+    assert inv.get(2, 'ParentID') == '8'                       # existing entry moved
     new = inv.vm(VMS['srv02'])                                  # missing entry added
-    assert inv.get(new, 'ParentID') == '9' and inv.get(new, 'DisplayName') == '2forests-srv02'
+    assert inv.get(new, 'ParentID') == '8' and inv.get(new, 'DisplayName') == '2forests-srv02'
     assert inv.get(6, 'DisplayName') == 'dev'                   # untouched
     text = path.read_bytes().decode('cp1252')
     assert text.endswith('index0.field0.name = "guest"\r\n') and '\r\n' in text
@@ -75,7 +74,7 @@ def test_reuses_existing_goad_folder_and_is_idempotent(tmp_path, monkeypatch):
     file_lab_vms(fake, 'b', {'srv02': VMS['srv02']}, sleep=lambda s: None, notify=lambda m: None)
     inv = Inventory.load(path)
     root = inv.folder('goad')
-    assert sorted(inv.children(root)) == sorted([inv.folder('a', root), inv.folder('b', root)])
+    assert sorted(inv.children(root)) == sorted([inv.vm(VMS['dc01']), inv.vm(VMS['srv02'])])
     before = path.read_bytes()
     fake.calls.clear()
     file_lab_vms(fake, 'b', {'srv02': VMS['srv02']}, sleep=lambda s: None, notify=lambda m: None)
@@ -96,8 +95,7 @@ def test_remove_lab_folder(tmp_path, monkeypatch):
     file_lab_vms(fake, 'lab', VMS, sleep=lambda s: None, notify=lambda m: None)
     remove_lab_folder(fake, 'lab', VMS.values(), sleep=lambda s: None, notify=lambda m: None)
     inv = Inventory.load(path)
-    root = inv.folder('goad')
-    assert root is not None and inv.folder('lab', root) is None
+    assert inv.folder('goad') is None                           # empty goad folder dropped
     assert inv.vm(VMS['dc01']) is None and inv.vm(VMS['srv02']) is None
     assert inv.get(6, 'DisplayName') == 'dev'
 
@@ -106,3 +104,25 @@ def test_remove_without_folder_does_nothing(tmp_path, monkeypatch):
     fake, path = setup(tmp_path, monkeypatch)
     remove_lab_folder(fake, 'other', ['C:\\nope\\x.vmx'], sleep=lambda s: None, notify=lambda m: None)
     assert path.read_bytes() == EXISTING.encode('cp1252')
+
+
+def test_moves_vms_out_of_old_lab_folder(tmp_path, monkeypatch):
+    fake, path = setup(tmp_path, monkeypatch)
+    inv = Inventory.load(path)
+    old = inv.ensure_folder('2forests', inv.ensure_folder('goad'))
+    inv.file_vm(VMS['dc01'], '2forests-dc01', old)
+    inv.save(path)
+    file_lab_vms(fake, '2forests', VMS, sleep=lambda s: None, notify=lambda m: None)
+    inv = Inventory.load(path)
+    root = inv.folder('goad')
+    assert inv.folder('2forests', root) is None
+    assert sorted(inv.children(root)) == sorted([inv.vm(VMS['dc01']), inv.vm(VMS['srv02'])])
+
+
+def test_remove_keeps_goad_folder_with_other_items(tmp_path, monkeypatch):
+    fake, path = setup(tmp_path, monkeypatch)
+    file_lab_vms(fake, 'lab', VMS, sleep=lambda s: None, notify=lambda m: None)
+    remove_lab_folder(fake, 'lab', [VMS['dc01']], sleep=lambda s: None, notify=lambda m: None)
+    inv = Inventory.load(path)
+    root = inv.folder('goad')
+    assert root is not None and inv.children(root) == [inv.vm(VMS['srv02'])]

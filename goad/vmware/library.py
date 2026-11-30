@@ -1,6 +1,6 @@
 """VMware Workstation library folders, kept in %APPDATA%\\VMware\\inventory.vmls.
 
-vmrun has no folder commands, so lab VMs are filed under goad/<lab> by editing that file. The Workstation
+vmrun has no folder commands, so lab VMs are filed under goad by editing that file. The Workstation
 window keeps the library in memory and rewrites the file when it closes: edits are only safe while it is closed.
 """
 import re
@@ -163,39 +163,48 @@ def _edit(runner: Runner, change: Callable[[Inventory], bool], sleep, notify) ->
         inventory.save(path)
 
 
+def _drop_lab_folder(inventory: Inventory, lab: str, root: int) -> bool:
+    """Remove goad/<lab>, the folder earlier versions filed VMs in, moving its items up to goad."""
+    folder = inventory.folder(lab, root)
+    if folder is None:
+        return False
+    for item in inventory.children(folder):
+        inventory.set(item, 'ParentID', str(root))
+    inventory.remove(folder)
+    return True
+
+
 def file_lab_vms(runner: Runner, lab: str, vms: Dict[str, str], sleep=time.sleep, notify=print) -> None:
-    """File each VM (host -> Windows .vmx path) under goad/<lab> in the library, creating the folders."""
+    """File each VM (host -> Windows .vmx path) as <lab>-<host> under goad in the library, creating the folder."""
     def change(inventory: Inventory) -> bool:
         root = inventory.folder(ROOT_FOLDER)
-        folder = inventory.folder(lab, root) if root is not None else None
-        if folder is not None and all(inventory.vm(vmx) is not None
-                                      and inventory.get(inventory.vm(vmx), 'ParentID') == str(folder)
-                                      for vmx in vms.values()):
+        if root is not None and inventory.folder(lab, root) is None and all(
+                inventory.vm(vmx) is not None and inventory.get(inventory.vm(vmx), 'ParentID') == str(root)
+                for vmx in vms.values()):
             return False
-        folder = inventory.ensure_folder(lab, inventory.ensure_folder(ROOT_FOLDER))
+        root = inventory.ensure_folder(ROOT_FOLDER)
+        _drop_lab_folder(inventory, lab, root)
         for host, vmx in vms.items():
-            inventory.file_vm(vmx, f'{lab}-{host}', folder)
+            inventory.file_vm(vmx, f'{lab}-{host}', root)
         return True
 
     _edit(runner, change, sleep, notify)
 
 
 def remove_lab_folder(runner: Runner, lab: str, vmxs: Iterable[str], sleep=time.sleep, notify=print) -> None:
-    """Drop the lab's VMs and goad/<lab> from the library. Other items in the folder move up to goad."""
+    """Drop the lab's VMs from the library, and the goad folder once it is empty."""
     vmxs = list(vmxs)
 
     def change(inventory: Inventory) -> bool:
         root = inventory.folder(ROOT_FOLDER)
-        folder = inventory.folder(lab, root) if root is not None else None
         stale = [item for item in (inventory.vm(vmx) for vmx in vmxs) if item is not None]
-        if folder is None and not stale:
-            return False
         for item in stale:
             inventory.remove(item)
-        if folder is not None:
-            for item in inventory.children(folder):
-                inventory.set(item, 'ParentID', str(root))
-            inventory.remove(folder)
-        return True
+        changed = bool(stale)
+        if root is not None:
+            changed = _drop_lab_folder(inventory, lab, root) or changed
+            if changed and not inventory.children(root):
+                inventory.remove(root)
+        return changed
 
     _edit(runner, change, sleep, notify)
