@@ -1,4 +1,5 @@
 description: "Group with a member from the trusted forest that has GenericAll on a domain controller"
+group: trust
 target: trust
 fragment:
   domains:

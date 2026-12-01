@@ -297,7 +297,7 @@ def _scenario_list(args, ctx) -> int:
     from goad.state import load_state, working_lab_path
     path = working_lab_path(ctx.settings)
     text = path.read_text() if load_state(ctx.settings) is not None and path.is_file() else None
-    table = Table('Name', 'Kind', 'Description', 'Valid targets', 'Enabled on')
+    table = Table('Name', 'Group', 'Kind', 'Description', 'Valid targets', 'Enabled on')
     for row in scenario_ops.listing(text):
         table.add_row(*row)
     Console().print(table)
@@ -307,6 +307,21 @@ def _scenario_list(args, ctx) -> int:
 def _scenario_enable(args, ctx) -> int:
     from goad.host.awake import keep_host_awake
     from goad.lab import scenario_ops
+    picked = [args.name is not None, args.group is not None, args.all]
+    if sum(picked) != 1:
+        raise GoadError('give one of: a scenario name, --group or --all')
+    if args.name is None:
+        if args.target:
+            raise GoadError('--target needs a scenario name: --group and --all use each default target')
+        names = scenario_ops.select(args.group)
+        with keep_host_awake():
+            added, skipped = scenario_ops.enable_many(ctx.settings, ctx.runner, names)
+        console = Console()
+        for name, target in added:
+            console.print(f'scenario {name} enabled on {target}')
+        for name, reason in skipped:
+            console.print(f'scenario {name} skipped: {reason}')
+        return 0
     with keep_host_awake():
         target = scenario_ops.enable(ctx.settings, ctx.runner, args.name, args.target)
     Console().print(f'scenario {args.name} enabled on {target}')
@@ -321,6 +336,19 @@ def _scenario_disable(args, ctx) -> int:
     state = load_state(ctx.settings)
     if state is None:
         raise GoadError('no lab deployed: run goad lab deploy <lab>')
+    if sum([args.name is not None, args.group is not None, args.all]) != 1:
+        raise GoadError('give one of: a scenario name, --group or --all')
+    if args.name is None:
+        if args.target:
+            raise GoadError('--target needs a scenario name: --group and --all disable every target')
+        names = scenario_ops.select(args.group)
+        with keep_host_awake():
+            removed, snap = scenario_ops.disable_many(ctx.settings, ctx.runner, names, args.yes, ask=confirm)
+        console = Console()
+        for name, target in removed:
+            console.print(f'scenario {name} disabled on {target}')
+        console.print(f'lab reset to {snap}')
+        return 0
     _, target = scenario_ops.remove_entry(working_lab_path(ctx.settings).read_text(), args.name, args.target)
     with keep_host_awake():
         snap = scenario_ops.disable(ctx.settings, ctx.runner, args.name, target, args.yes, ask=confirm)
@@ -497,13 +525,17 @@ def build_parser() -> argparse.ArgumentParser:
     scen_actions = scenario.add_subparsers(dest='action', required=True)
     scen_actions.add_parser('list', help='list scenarios, their valid targets and where they are enabled') \
         .set_defaults(command=('scenario', 'list'))
-    scen_enable = scen_actions.add_parser('enable', help='add a scenario to lab.yml and provision it')
-    scen_enable.add_argument('name')
+    scen_enable = scen_actions.add_parser('enable', help='add scenarios to lab.yml and provision them')
+    scen_enable.add_argument('name', nargs='?', help='scenario name; or use --group or --all')
     scen_enable.add_argument('--target', help='host key; default: the first valid target')
+    scen_enable.add_argument('--group', help='enable every scenario of a group (goad scenario list shows groups)')
+    scen_enable.add_argument('--all', action='store_true', help='enable every scenario this lab can take')
     scen_enable.set_defaults(command=('scenario', 'enable'))
-    scen_disable = scen_actions.add_parser('disable', help='remove a scenario: reset to a snapshot, replay the rest')
-    scen_disable.add_argument('name')
+    scen_disable = scen_actions.add_parser('disable', help='remove scenarios: reset to a snapshot, replay the rest')
+    scen_disable.add_argument('name', nargs='?', help='scenario name; or use --group or --all')
     scen_disable.add_argument('--target', help='host key; needed when the scenario is enabled on several hosts')
+    scen_disable.add_argument('--group', help='disable every enabled scenario of a group, on all its targets')
+    scen_disable.add_argument('--all', action='store_true', help='disable every enabled scenario')
     scen_disable.add_argument('--yes', action='store_true', help='do not ask for confirmation')
     scen_disable.set_defaults(command=('scenario', 'disable'))
 

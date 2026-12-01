@@ -1,4 +1,5 @@
 description: "User with WriteDacl on an OU (inheritable control over its objects)"
+group: acl
 target: domain
 fragment:
   domains:

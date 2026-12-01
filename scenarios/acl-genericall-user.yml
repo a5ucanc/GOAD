@@ -1,4 +1,5 @@
 description: "User with GenericAll on another user"
+group: acl
 target: domain
 fragment:
   domains:

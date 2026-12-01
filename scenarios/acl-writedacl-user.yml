@@ -1,4 +1,5 @@
 description: "User with WriteDacl on another user"
+group: acl
 target: domain
 fragment:
   domains:

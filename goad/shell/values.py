@@ -54,6 +54,15 @@ def _scenario_names(settings: Settings, words: List[str]) -> Pairs:
     return [(name, s.description) for name, s in sorted(load_catalogue().items())]
 
 
+def _scenario_groups(settings: Settings, words: List[str]) -> Pairs:
+    from goad.lab.scenarios import load_catalogue
+    counts: Dict[str, int] = {}
+    for s in load_catalogue().values():
+        if s.group:
+            counts[s.group] = counts.get(s.group, 0) + 1
+    return [(group, f'{n} scenarios') for group, n in sorted(counts.items())]
+
+
 def _enable_targets(settings: Settings, words: List[str]) -> Pairs:
     from goad.lab import extensions, scenarios
     from goad.lab.scenario_ops import SOURCE
@@ -75,6 +84,17 @@ def _enabled(settings: Settings) -> Dict[str, List[str]]:
 
 def _disable_names(settings: Settings, words: List[str]) -> Pairs:
     return [(name, ', '.join(targets)) for name, targets in _enabled(settings).items()]
+
+
+def _disable_groups(settings: Settings, words: List[str]) -> Pairs:
+    from goad.lab.scenarios import load_catalogue
+    catalogue = load_catalogue()
+    counts: Dict[str, int] = {}
+    for name in _enabled(settings):
+        group = catalogue[name].group if name in catalogue else ''
+        if group:
+            counts[group] = counts.get(group, 0) + 1
+    return [(group, f'{n} enabled') for group, n in sorted(counts.items())]
 
 
 def _disable_targets(settings: Settings, words: List[str]) -> Pairs:
@@ -104,8 +124,10 @@ SOURCES: Dict[Tuple[Tuple[str, ...], str], Callable[[Settings, List[str]], Pairs
     (('snapshot', 'delete'), 'name'): _snapshots,
     (('scenario', 'enable'), 'name'): _scenario_names,
     (('scenario', 'enable'), 'target'): _enable_targets,
+    (('scenario', 'enable'), 'group'): _scenario_groups,
     (('scenario', 'disable'), 'name'): _disable_names,
     (('scenario', 'disable'), 'target'): _disable_targets,
+    (('scenario', 'disable'), 'group'): _disable_groups,
     (('extension', 'add'), 'name'): _extensions_add,
     (('extension', 'remove'), 'name'): _extensions_remove,
     (('vm', '*'), 'vm'): _vms,

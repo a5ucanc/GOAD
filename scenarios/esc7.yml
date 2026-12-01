@@ -1,4 +1,5 @@
 description: "Low-privileged user with ManageCA on the CA (ESC7)"
+group: adcs
 target: ca
 fragment:
   hosts:

@@ -7,7 +7,7 @@ def test_every_command_path_present():
     assert set(root.children) == {'check', 'template', 'lab', 'snapshot', 'scenario', 'extension', 'vm'}
     node, used = root.find(['scenario', 'enable', 'esc1'])
     assert used == 2 and [p.dest for p in node.positionals] == ['name']
-    assert [o.flags for o in node.options] == [('--target',)]
+    assert [o.flags for o in node.options] == [('--target',), ('--group',), ('--all',)]
     assert node.options[0].takes_value is True
 
 

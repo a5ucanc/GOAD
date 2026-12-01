@@ -1,4 +1,5 @@
 description: "KDC weak certificate binding (StrongCertificateBindingEnforcement 0, ESC10 case 1)"
+group: adcs
 target: domain
 fragment:
   hosts:

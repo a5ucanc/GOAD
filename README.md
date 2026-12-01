@@ -175,18 +175,26 @@ A scenario is one vulnerability or misconfiguration (kerberoast, ESC8, rbcd, ...
 file in `scenarios/`. You turn them on and off on a running lab.
 
 ```bash
-goad scenario list                                  # name, kind, description, valid targets, where enabled
+goad scenario list                                  # name, group, kind, description, valid targets, where enabled
 goad scenario enable kerberoast                     # --target dc01 to pick a host; default: first valid target
+goad scenario enable --group adcs                   # every scenario of one group, each on its default target
+goad scenario enable --all                          # every scenario the lab can take
 goad scenario disable kerberoast --target dc01      # --target needed if enabled on several hosts; --yes skips the prompt
+goad scenario disable --group adcs                  # every enabled scenario of a group; --all for all of them
 ```
 
 - The list of enabled scenarios lives in the `scenarios:` key of `~/.goad/lab.yml`, as mappings, e.g. `scenarios: [{name: kerberoast, target: dc01}]`. `goad snapshot list` shows them as `name@target`.
 - `enable` appends the entry to the working `lab.yml` and provisions with tags `content,local_groups,settings,services`.
   It takes no snapshot. Run `goad snapshot take [label]` first if you want a fixed point to return to.
   If provisioning fails, the entry stays; run `goad lab provision` again or disable the scenario.
+- `enable --group` and `--all` add every scenario they can, then provision once. They skip, and print why,
+  scenarios already enabled, without a valid target, missing their extension or conflicting with one added
+  before. Groups: `acl`, `adcs`, `delegation`, `domain`, `host`, `kerberos`, `mssql`, `network`, `trust`
+  (the `group:` key of each scenario file).
 - `disable` removes the entry, resets the lab to the newest snapshot whose content is contained in the new
   `lab.yml`, then replays the remaining scenarios. It refuses, before touching any VM, if you deleted lab
   content from `lab.yml` since `base`.
+- `disable --group` and `--all` remove every matching entry, on all its targets, then reset and replay once.
 - A snapshot's `lab.yml` is expanded with the current scenario files, so editing a scenario file can change
   which snapshot `disable` picks.
 - `goad snapshot list` has a Scenarios column. `goad lab creds` also lists scenario users.

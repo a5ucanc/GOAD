@@ -1,4 +1,5 @@
 description: "Service account with an SPN, roastable"
+group: kerberos
 target: domain
 fragment:
   domains:

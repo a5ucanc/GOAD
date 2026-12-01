@@ -10,11 +10,12 @@ from goad.state import SnapshotRecord, load_state, save_state, working_lab_path
 NORTH = 'north.sevenkingdoms.local'
 CATALOGUE = {
     'newuser': Scenario('newuser', 'adds a user', 'domain',
-                        {'domains': {'{domain}': {'users': {'scn.user': {'firstname': 'S', 'surname': 'U'}}}}}),
+                        {'domains': {'{domain}': {'users': {'scn.user': {'firstname': 'S', 'surname': 'U'}}}}},
+                        group='users'),
     'srvset': Scenario('srvset', 'server setting', 'server',
-                       {'hosts': {'{target}': {'settings': {'smb.signing': 'optional'}}}}),
+                       {'hosts': {'{target}': {'settings': {'smb.signing': 'optional'}}}}, group='hosts'),
     'caset': Scenario('caset', 'ca setting', 'ca',
-                      {'hosts': {'{target}': {'settings': {'adcs.editf_san': 'on'}}}}),
+                      {'hosts': {'{target}': {'settings': {'adcs.editf_san': 'on'}}}}, group='hosts'),
 }
 
 
@@ -213,10 +214,10 @@ def test_disable_skips_provision_when_identical(settings, fake, deployed, calls)
 
 def test_listing():
     rows = scenario_ops.listing(with_entries(('newuser', 'dc02')))
-    assert ('newuser', 'domain', 'adds a user', 'dc01, dc02', 'dc02') in rows
-    assert ('srvset', 'server', 'server setting', 'srv02', '') in rows
+    assert ('newuser', 'users', 'domain', 'adds a user', 'dc01, dc02', 'dc02') in rows
+    assert ('srvset', 'hosts', 'server', 'server setting', 'srv02', '') in rows
     assert [r[0] for r in rows] == sorted(CATALOGUE)
-    assert scenario_ops.listing(None)[0][3:] == ('', '')
+    assert scenario_ops.listing(None)[0][4:] == ('', '')
 
 
 def test_scenario_accounts_password(monkeypatch):
@@ -345,3 +346,71 @@ def test_disable_with_extension_service_scenario(settings, fake, deployed, calls
 def test_scenario_accounts_sees_extension_hosts(tmp_path, monkeypatch):
     text = _service_scenario(tmp_path, monkeypatch)
     assert scenario_ops.scenario_accounts(text) == [('NORTH\\scn.user', yaml.safe_load(text)['password'], 'scenario newuser@dc02')]
+
+
+def test_select():
+    assert scenario_ops.select('hosts') == ['caset', 'srvset']
+    assert scenario_ops.select(None) == sorted(CATALOGUE)
+    with pytest.raises(GoadError, match=r"unknown scenario group nope: choose one of \['hosts', 'users'\]"):
+        scenario_ops.select('nope')
+
+
+NEEDEXT = Scenario('needext', 'needs mssql', 'domain', {'domains': {'{domain}': {}}}, 'mssql')
+
+
+def test_add_entries_skips(monkeypatch):
+    # needext lacks its extension, newuser is already enabled, srvset's setting clashes with srvset2's
+    clash = Scenario('srvset2', '', 'server', {'hosts': {'{target}': {'settings': {'smb.signing': 'required'}}}})
+    monkeypatch.setattr(scenarios, 'load_catalogue', lambda *a, **k: dict(CATALOGUE, needext=NEEDEXT, srvset2=clash))
+    text, added, skipped = scenario_ops.add_entries(with_entries(('newuser', 'dc02')),
+                                                    ['needext', 'newuser', 'srvset', 'srvset2'])
+    assert added == [('srvset', 'srv02')]
+    assert [n for n, _ in skipped] == ['needext', 'newuser', 'srvset2']
+    assert 'needs extension mssql' in skipped[0][1] and skipped[1][1] == 'already enabled'
+    assert 'srvset' in skipped[2][1]
+    assert yaml.safe_load(text)['scenarios'] == [{'name': 'newuser', 'target': 'dc02'}, {'name': 'srvset', 'target': 'srv02'}]
+
+
+def test_enable_many_provisions_once(settings, fake, deployed, calls):
+    added, skipped = scenario_ops.enable_many(settings, fake, ['newuser', 'srvset'])
+    assert added == [('newuser', 'dc01'), ('srvset', 'srv02')] and skipped == []
+    written = working_lab_path(settings).read_text()
+    assert calls == [('provision', scenario_ops.ENABLE_TAGS, written)]
+
+
+def test_enable_many_nothing_writes_nothing(settings, fake, deployed, calls, monkeypatch):
+    monkeypatch.setattr(scenarios, 'load_catalogue', lambda *a, **k: dict(CATALOGUE, needext=NEEDEXT))
+    before = working_lab_path(settings).read_text()
+    with pytest.raises(GoadError, match='no scenario to enable: needext: '):
+        scenario_ops.enable_many(settings, fake, ['needext'])
+    assert working_lab_path(settings).read_text() == before and calls == []
+
+
+def test_remove_entries():
+    text = with_entries(('newuser', 'dc01'), ('newuser', 'dc02'), ('srvset', 'srv02'))
+    new_text, removed = scenario_ops.remove_entries(text, ['newuser', 'caset'])
+    assert removed == [('newuser', 'dc01'), ('newuser', 'dc02')]
+    assert yaml.safe_load(new_text)['scenarios'] == [{'name': 'srvset', 'target': 'srv02'}]
+    new_text, _ = scenario_ops.remove_entries(text, sorted(CATALOGUE))
+    assert 'scenarios' not in yaml.safe_load(new_text)
+    with pytest.raises(GoadError, match='no enabled scenario to disable'):
+        scenario_ops.remove_entries(text, ['caset'])
+
+
+def test_disable_many_resets_once(settings, fake, deployed, calls):
+    _set_working(settings, with_entries(('newuser', 'dc02'), ('srvset', 'srv02'), ('caset', 'dc01')))
+    asked = []
+    removed, snap = scenario_ops.disable_many(settings, fake, ['caset', 'srvset'], yes=False,
+                                              ask=lambda q, y: asked.append(q) or True)
+    assert removed == [('srvset', 'srv02'), ('caset', 'dc01')] and snap == 'base' and len(asked) == 1
+    expected = with_entries(('newuser', 'dc02'))
+    assert [c[0] for c in calls] == ['reset', 'provision']
+    assert calls[1][2] == expected == working_lab_path(settings).read_text()
+
+
+def test_disable_many_cancelled(settings, fake, deployed, calls):
+    text = with_entries(('newuser', 'dc02'))
+    _set_working(settings, text)
+    with pytest.raises(GoadError, match='cancelled'):
+        scenario_ops.disable_many(settings, fake, ['newuser'], yes=False, ask=lambda q, y: False)
+    assert calls == [] and working_lab_path(settings).read_text() == text

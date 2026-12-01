@@ -1,4 +1,5 @@
 description: "DC accepts LM and NTLMv1 (LmCompatibilityLevel 2)"
+group: network
 target: domain
 fragment:
   hosts:

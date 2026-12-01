@@ -1,4 +1,5 @@
 description: "Template without the security extension, plus GenericWrite on a user (ESC9)"
+group: adcs
 target: ca
 fragment:
   hosts:

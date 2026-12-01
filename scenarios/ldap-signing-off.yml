@@ -1,4 +1,5 @@
 description: "DC does not require LDAP signing"
+group: network
 target: domain
 fragment:
   hosts:

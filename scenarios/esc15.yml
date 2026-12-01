@@ -1,4 +1,5 @@
 description: "Domain Users can enroll in the schema v1 Web Server template (ESC15)"
+group: adcs
 target: ca
 fragment:
   hosts:

@@ -1,4 +1,5 @@
 description: "Enrollment agent template plus a template that accepts enrollment agents (ESC3)"
+group: adcs
 target: ca
 fragment:
   hosts:

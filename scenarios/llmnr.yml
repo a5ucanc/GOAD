@@ -1,4 +1,5 @@
 description: "LLMNR and NBT-NS enabled on a host"
+group: network
 target: server
 fragment:
   hosts:

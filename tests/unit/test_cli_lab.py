@@ -179,6 +179,43 @@ def test_scenario_disable_needs_yes(cli, settings, deployed, monkeypatch, capsys
     assert resets == [] and working_lab_path(settings).read_text() == text
 
 
+@pytest.mark.parametrize('argv', [['scenario', 'enable'], ['scenario', 'enable', 'esc1', '--all'],
+                                  ['scenario', 'enable', '--group', 'adcs', '--all'],
+                                  ['scenario', 'enable', '--all', '--target', 'dc01']])
+def test_scenario_enable_needs_one_selector(cli, deployed, argv, capsys):
+    assert main(argv) != 0
+    assert '--' in capsys.readouterr().err
+
+
+def test_scenario_enable_group(cli, settings, deployed, monkeypatch, capsys):
+    from goad.lab import scenario_ops
+    seen = []
+    monkeypatch.setattr(scenario_ops, 'enable_many',
+                        lambda s, r, names: seen.append(names) or ([('esc1', 'dc01')], [('esc8', 'no web')]))
+    assert main(['scenario', 'enable', '--group', 'adcs']) == 0
+    assert 'esc1' in seen[0] and 'kerberoast' not in seen[0]
+    out = capsys.readouterr().out
+    assert 'scenario esc1 enabled on dc01' in out and 'scenario esc8 skipped: no web' in out
+
+
+@pytest.mark.parametrize('argv', [['scenario', 'disable'], ['scenario', 'disable', 'esc1', '--all'],
+                                  ['scenario', 'disable', '--group', 'adcs', '--target', 'dc01']])
+def test_scenario_disable_needs_one_selector(cli, deployed, argv, capsys):
+    assert main(argv) != 0
+    assert '--' in capsys.readouterr().err
+
+
+def test_scenario_disable_all(cli, settings, deployed, monkeypatch, capsys):
+    from goad.lab import scenario_ops
+    seen = []
+    monkeypatch.setattr(scenario_ops, 'disable_many',
+                        lambda s, r, names, yes, ask: seen.append(names) or ([('esc1', 'dc01')], 'base'))
+    assert main(['scenario', 'disable', '--all', '--yes']) == 0
+    assert 'esc1' in seen[0] and 'kerberoast' in seen[0]
+    out = capsys.readouterr().out
+    assert 'scenario esc1 disabled on dc01' in out and 'lab reset to base' in out
+
+
 def test_snapshot_list_shows_scenarios(cli, settings, deployed, capsys, monkeypatch):
     monkeypatch.setenv('COLUMNS', '200')   # the extra Extensions column no longer fits 80
     from goad.state import SnapshotRecord

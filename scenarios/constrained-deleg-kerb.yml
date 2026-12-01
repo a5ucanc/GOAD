@@ -1,4 +1,5 @@
 description: "Member server computer account with Kerberos-only constrained delegation to HTTP on the DC"
+group: delegation
 target: server
 fragment:
   hosts:

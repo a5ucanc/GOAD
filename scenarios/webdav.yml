@@ -1,4 +1,5 @@
 description: "WebDAV client (WebClient service) installed and running on a member server"
+group: network
 target: server
 fragment:
   hosts:

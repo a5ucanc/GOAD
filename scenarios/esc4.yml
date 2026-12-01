@@ -1,4 +1,5 @@
 description: "Certificate template writable by a low-privileged user (ESC4)"
+group: adcs
 target: ca
 fragment:
   hosts:

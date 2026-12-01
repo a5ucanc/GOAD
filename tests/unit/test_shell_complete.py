@@ -56,9 +56,9 @@ def test_option_value_uses_source_with_words():
 
 
 def test_options_after_positionals():
-    assert names('scenario disable esc1 -') == ['--target', '--yes']
-    assert names('scenario disable esc1 --yes -') == ['--target']
-    assert names('scenario disable esc1 ') == ['--target', '--yes']
+    assert names('scenario disable esc1 -') == ['--target', '--group', '--all', '--yes']
+    assert names('scenario disable esc1 --yes -') == ['--target', '--group', '--all']
+    assert names('scenario disable esc1 ') == ['--target', '--group', '--all', '--yes']
 
 
 def test_open_quote_does_not_raise():

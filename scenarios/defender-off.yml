@@ -1,4 +1,5 @@
 description: "Defender real-time protection off on a member server"
+group: host
 target: server
 fragment:
   hosts:

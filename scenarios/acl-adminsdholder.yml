@@ -1,4 +1,5 @@
 description: "User with GenericAll on AdminSDHolder (persistence on every protected object)"
+group: acl
 target: domain
 fragment:
   domains:

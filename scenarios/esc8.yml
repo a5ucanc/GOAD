@@ -1,4 +1,5 @@
 description: "ADCS web enrollment over HTTP with NTLM, no EPA"
+group: adcs
 target: ca
 fragment:
   hosts:

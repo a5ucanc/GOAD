@@ -1,4 +1,5 @@
 description: "Linked server to the SQL Server of the other forest, mapped to its sa"
+group: mssql
 requires: mssql
 target: service:mssql
 # Literal hosts, no {target}: srv02 (north) always links to srv03 (essos), so the scenario

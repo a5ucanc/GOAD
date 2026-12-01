@@ -1,4 +1,5 @@
 description: "Machine account quota 10: any domain user can create computer accounts"
+group: domain
 target: domain
 fragment:
   hosts:

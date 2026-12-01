@@ -1,4 +1,5 @@
 description: "SQL login that can impersonate dbo in msdb (TRUSTWORTHY)"
+group: mssql
 requires: mssql
 target: service:mssql
 fragment:

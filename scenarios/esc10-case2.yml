@@ -1,4 +1,5 @@
 description: "Schannel maps certificates by UPN (CertificateMappingMethods 0x4, ESC10 case 2)"
+group: adcs
 target: domain
 fragment:
   hosts:

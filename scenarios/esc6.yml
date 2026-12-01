@@ -1,4 +1,5 @@
 description: "CA flag EDITF_ATTRIBUTESUBJECTALTNAME2 (enrollee-supplied SAN on any template, ESC6)"
+group: adcs
 target: ca
 fragment:
   hosts:

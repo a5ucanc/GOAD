@@ -1,4 +1,5 @@
 description: "SID history accepted on the forest trust"
+group: trust
 target: trust
 fragment:
   hosts:

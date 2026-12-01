@@ -1,4 +1,5 @@
 description: "User with WriteProperty (all properties) on another user"
+group: acl
 target: domain
 fragment:
   domains:

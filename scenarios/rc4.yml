@@ -1,4 +1,5 @@
 description: "Kerberos RC4 allowed"
+group: kerberos
 target: domain
 fragment:
   hosts:

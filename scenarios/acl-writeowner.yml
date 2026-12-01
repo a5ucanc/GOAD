@@ -1,4 +1,5 @@
 description: "User with WriteOwner on a group"
+group: acl
 target: domain
 fragment:
   domains:

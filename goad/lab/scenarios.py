@@ -11,7 +11,7 @@ from goad.lab.definition import REPO, SERVICES
 
 SCENARIO_DIR = REPO / 'scenarios'
 KINDS = ('domain', 'server', 'ca', 'trust')
-_KEYS = {'description', 'target', 'fragment', 'requires'}
+_KEYS = {'description', 'group', 'target', 'fragment', 'requires'}
 
 
 @dataclass(frozen=True)
@@ -21,6 +21,7 @@ class Scenario:
     kind: str
     fragment: Dict[str, Any]
     requires: Optional[str] = None
+    group: str = ''
 
 
 def is_kind(kind: Any) -> bool:
@@ -40,16 +41,20 @@ def load_catalogue(directory: Optional[Path] = None) -> Dict[str, Scenario]:
             raise GoadError(f'{path.name}: scenario file must be a mapping')
         extra = sorted(set(data) - _KEYS)
         if extra:
-            raise GoadError(f'{path.name}: unknown keys {extra}; allowed: description, target, fragment, requires')
+            raise GoadError(f'{path.name}: unknown keys {extra}; allowed: description, group, target, fragment, requires')
         if not is_kind(data.get('target')):
             kinds = list(KINDS) + [f'service:{s}' for s in SERVICES]
             raise GoadError(f'{path.name}: target must be one of {kinds}, got {data.get("target")!r}')
         requires = data.get('requires')
         if requires is not None and not isinstance(requires, str):
             raise GoadError(f'{path.name}: requires must be an extension name')
+        group = data.get('group', '')
+        if not isinstance(group, str):
+            raise GoadError(f'{path.name}: group must be a string')
         if not isinstance(data.get('fragment'), dict):
             raise GoadError(f'{path.name}: fragment must be a mapping')
-        catalogue[path.stem] = Scenario(path.stem, str(data.get('description', '')), data['target'], data['fragment'], requires)
+        catalogue[path.stem] = Scenario(path.stem, str(data.get('description', '')), data['target'], data['fragment'],
+                                        requires, group)
     return catalogue
 
 

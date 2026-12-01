@@ -1,4 +1,5 @@
 description: "User with GenericWrite on another user"
+group: acl
 target: domain
 fragment:
   domains:

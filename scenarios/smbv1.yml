@@ -1,4 +1,5 @@
 description: "SMBv1 enabled on a member server"
+group: network
 target: server
 fragment:
   hosts:

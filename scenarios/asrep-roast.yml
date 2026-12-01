@@ -1,4 +1,5 @@
 description: "User without Kerberos pre-authentication"
+group: kerberos
 target: domain
 fragment:
   domains:

@@ -1,4 +1,5 @@
 description: "Print Spooler running on the DC (PrinterBug coercion)"
+group: network
 target: domain
 fragment:
   hosts:

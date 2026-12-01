@@ -1,4 +1,5 @@
 description: "User with GenericAll on a group that is local administrator of a member server"
+group: acl
 target: server
 fragment:
   domains:

@@ -1,4 +1,5 @@
 description: "Service account with constrained delegation and protocol transition to the DC (CIFS)"
+group: delegation
 target: domain
 fragment:
   domains:

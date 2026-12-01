@@ -1,4 +1,5 @@
 description: "SQL login that can impersonate sa"
+group: mssql
 requires: mssql
 target: service:mssql
 fragment:

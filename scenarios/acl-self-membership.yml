@@ -1,4 +1,5 @@
 description: "User that can add itself to a group (Self-Membership)"
+group: acl
 target: domain
 fragment:
   domains:

@@ -15,6 +15,11 @@ def test_scenario_names(settings, deployed):
     assert 'esc1' in names and 'kerberoast' in names
 
 
+def test_scenario_groups(settings, deployed):
+    got = dict(values(settings, ('scenario', 'enable'), 'group', []))
+    assert 'adcs' in got and got['adcs'].endswith('scenarios')
+
+
 def test_scenario_target_follows_name(settings, deployed):
     got = [v for v, _ in values(settings, ('scenario', 'enable'), 'target', ['esc1', '--target'])]
     assert got and set(got) <= set(deployed.hosts)
@@ -26,6 +31,7 @@ def test_disable_offers_enabled_only(settings, deployed):
     p.write_text(p.read_text() + '\nscenarios:\n- name: kerberoast\n  target: dc01\n')
     assert values(settings, ('scenario', 'disable'), 'name', []) == [('kerberoast', 'dc01')]
     assert values(settings, ('scenario', 'disable'), 'target', ['kerberoast']) == [('dc01', '')]
+    assert values(settings, ('scenario', 'disable'), 'group', []) == [('kerberos', '1 enabled')]
 
 
 def test_extension_add_and_remove(settings, deployed):

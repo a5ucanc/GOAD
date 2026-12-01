@@ -265,7 +265,7 @@ def test_listing_shows_requires(tmp_path, monkeypatch):
     raw = lab('2forests')
     raw['extensions'] = ['mssql']
     rows = scenario_ops.listing(yaml.safe_dump(raw))
-    assert rows == [('dbscn', 'service:mssql', 'db thing (requires extension mssql)', 'srv02, srv03', '')]
+    assert rows == [('dbscn', '', 'service:mssql', 'db thing (requires extension mssql)', 'srv02, srv03', '')]
 
 
 def test_add_entry_requires_and_expands_extension(tmp_path, monkeypatch):

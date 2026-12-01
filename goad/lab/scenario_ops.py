@@ -66,6 +66,36 @@ def add_entry(text: str, name: str, target: Optional[str]) -> Tuple[str, str]:
     return new_text, target
 
 
+def select(group: Optional[str]) -> List[str]:
+    """Catalogue names in one group, or every name when group is None."""
+    catalogue = scenarios.load_catalogue()
+    if group is None:
+        return sorted(catalogue)
+    names = sorted(n for n, s in catalogue.items() if s.group == group)
+    if not names:
+        known = sorted({s.group for s in catalogue.values() if s.group})
+        raise GoadError(f'unknown scenario group {group}: choose one of {known}')
+    return names
+
+
+def add_entries(text: str, names: List[str]) -> Tuple[str, List[Tuple[str, str]], List[Tuple[str, str]]]:
+    """Add each name on its default target. Returns (text, added (name, target), skipped (name, reason)):
+    a name already enabled, without a valid target, missing its extension or conflicting with an earlier one is skipped."""
+    enabled = {e['name'] for e in _entries(_load(text))}
+    added, skipped = [], []
+    for name in names:
+        if name in enabled:
+            skipped.append((name, 'already enabled'))
+            continue
+        try:
+            text, target = add_entry(text, name, None)
+        except GoadError as e:
+            skipped.append((name, str(e)))
+            continue
+        added.append((name, target))
+    return text, added, skipped
+
+
 def remove_entry(text: str, name: str, target: Optional[str]) -> Tuple[str, str]:
     raw = _load(text)
     entries = _entries(raw)
@@ -185,13 +215,27 @@ def enable(settings, runner, name: str, target: Optional[str]) -> str:
     return target
 
 
-def disable(settings, runner, name: str, target: Optional[str], yes: bool,
-            ask: Callable[[str, bool], bool]) -> str:
-    from goad.lab import snapshots
-    from goad.lab.context import open_lab
+def enable_many(settings, runner, names: List[str]) -> Tuple[List[Tuple[str, str]], List[Tuple[str, str]]]:
+    """Add every name it can to lab.yml, then provision once."""
     state = _state(settings)
     path = working_lab_path(settings)
-    new_text, target = remove_entry(path.read_text(), name, target)
+    new_text, added, skipped = add_entries(path.read_text(), names)
+    if not added:
+        raise GoadError('no scenario to enable: ' + '; '.join(f'{n}: {r}' for n, r in skipped))
+    path.write_text(new_text)
+    try:
+        _provision(settings, runner, new_text, state)
+    except GoadError as e:
+        raise GoadError(f'{e}: {len(added)} scenarios stay in lab.yml: run goad lab provision') from e
+    return added, skipped
+
+
+def _reset_to(settings, runner, state: LabState, new_text: str, removed: str, yes: bool,
+              ask: Callable[[str, bool], bool]) -> str:
+    """Reset to the newest snapshot contained in new_text, write it as lab.yml, replay what remains."""
+    from goad.lab import snapshots
+    from goad.lab.context import open_lab
+    path = working_lab_path(settings)
     snap = pick_snapshot(state, new_text)
     if not ask(f'Reset the lab to snapshot {snap} and replay the remaining scenarios? '
                f'Changes made inside the VMs since {snap} are lost.', yes):
@@ -204,12 +248,46 @@ def disable(settings, runner, name: str, target: Optional[str], yes: bool,
         try:
             _provision(settings, runner, new_text, lab.state)
         except GoadError as e:
-            raise GoadError(f'{e}: lab reset to {snap}; scenario {name}@{target} removed from lab.yml: '
+            raise GoadError(f'{e}: lab reset to {snap}; {removed} removed from lab.yml: '
                             f'run goad lab provision') from e
     return snap
 
 
-def listing(text: Optional[str]) -> List[Tuple[str, str, str, str, str]]:
+def disable(settings, runner, name: str, target: Optional[str], yes: bool,
+            ask: Callable[[str, bool], bool]) -> str:
+    state = _state(settings)
+    new_text, target = remove_entry(working_lab_path(settings).read_text(), name, target)
+    return _reset_to(settings, runner, state, new_text, f'scenario {name}@{target}', yes, ask)
+
+
+def remove_entries(text: str, names: List[str]) -> Tuple[str, List[Tuple[str, str]]]:
+    """Drop every entry whose name is in names, on all its targets. Returns (text, removed (name, target))."""
+    raw = _load(text)
+    entries = _entries(raw)
+    wanted = set(names)
+    removed = [(e['name'], e['target']) for e in entries if e['name'] in wanted]
+    if not removed:
+        raise GoadError('no enabled scenario to disable')
+    kept = [e for e in entries if e['name'] not in wanted]
+    if kept:
+        raw['scenarios'] = kept
+    else:
+        raw.pop('scenarios', None)
+    new_text = _dump(raw)
+    parse_lab(new_text, SOURCE)
+    return new_text, removed
+
+
+def disable_many(settings, runner, names: List[str], yes: bool,
+                 ask: Callable[[str, bool], bool]) -> Tuple[List[Tuple[str, str]], str]:
+    """Remove every enabled entry of names, then one reset and one replay. Returns (removed, snapshot)."""
+    state = _state(settings)
+    new_text, removed = remove_entries(working_lab_path(settings).read_text(), names)
+    snap = _reset_to(settings, runner, state, new_text, f'{len(removed)} scenarios', yes, ask)
+    return removed, snap
+
+
+def listing(text: Optional[str]) -> List[Tuple[str, str, str, str, str, str]]:
     catalogue = scenarios.load_catalogue()
     raw = _load(text) if text is not None else None
     expanded = extensions.expand(raw, SOURCE) if raw is not None else None
@@ -224,7 +302,7 @@ def listing(text: Optional[str]) -> List[Tuple[str, str, str, str, str]]:
         description = scenario.description
         if scenario.requires:
             description = f'{description} (requires extension {scenario.requires})'.strip()
-        rows.append((name, scenario.kind, description, valid, enabled))
+        rows.append((name, scenario.group, scenario.kind, description, valid, enabled))
     return rows
 
 

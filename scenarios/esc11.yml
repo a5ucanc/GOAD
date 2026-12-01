@@ -1,4 +1,5 @@
 description: "CA accepts unencrypted ICertPassage requests (IF_ENFORCEENCRYPTICERTREQUEST off, ESC11)"
+group: adcs
 target: ca
 fragment:
   hosts:

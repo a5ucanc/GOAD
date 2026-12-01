@@ -1,4 +1,5 @@
 description: "mDNS enabled on a member server"
+group: network
 target: server
 fragment:
   hosts:

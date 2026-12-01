@@ -1,4 +1,5 @@
 description: "Service account trusted for unconstrained delegation"
+group: delegation
 target: domain
 fragment:
   domains:

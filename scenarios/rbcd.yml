@@ -1,4 +1,5 @@
 description: "User with GenericWrite on a member server computer account (resource-based constrained delegation)"
+group: delegation
 target: server
 fragment:
   domains:

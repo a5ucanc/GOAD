@@ -1,4 +1,5 @@
 description: "Anonymous read on the domain root (anonymous RPC/SAMR enumeration)"
+group: domain
 target: domain
 fragment:
   domains:

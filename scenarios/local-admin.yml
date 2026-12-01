@@ -1,4 +1,5 @@
 description: "Ordinary domain user that is local administrator of a member server"
+group: host
 target: server
 fragment:
   domains:

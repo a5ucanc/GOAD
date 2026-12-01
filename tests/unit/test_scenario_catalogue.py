@@ -348,3 +348,19 @@ def test_adcs_template_json_is_utf8():
     assert files
     for path in files:
         json.loads(path.read_bytes().decode('utf-8'))
+
+
+def test_every_scenario_has_a_group():
+    groups = {s.group for s in load_catalogue().values()}
+    assert '' not in groups
+    assert groups == {'acl', 'adcs', 'delegation', 'domain', 'host', 'kerberos', 'mssql', 'network', 'trust'}
+
+
+@pytest.mark.parametrize('lab', LAB_NAMES)
+def test_enable_all_merges(lab):
+    """goad scenario enable --all: every scenario with a target in the lab merges; only missing targets skip."""
+    from goad.lab import scenario_ops
+    text, added, skipped = scenario_ops.add_entries(shipped_lab(lab).read_text(), scenario_ops.select(None))
+    assert added
+    assert all('none in this lab' in r or 'needs extension' in r for _, r in skipped), skipped
+    parse_lab(text, lab)

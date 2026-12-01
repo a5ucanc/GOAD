@@ -1,4 +1,5 @@
 description: "DC does not enforce LDAPS channel binding"
+group: network
 target: domain
 fragment:
   hosts:

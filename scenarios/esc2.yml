@@ -1,4 +1,5 @@
 description: "Certificate template with the Any Purpose EKU, enrollable by Domain Users (ESC2)"
+group: adcs
 target: ca
 fragment:
   hosts:

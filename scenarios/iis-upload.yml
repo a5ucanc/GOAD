@@ -1,4 +1,5 @@
 description: "IIS site with an unrestricted file upload page (webshell)"
+group: host
 requires: iis
 target: service:iis
 fragment:
