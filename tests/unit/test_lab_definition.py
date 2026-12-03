@@ -17,7 +17,7 @@ def test_shipped_labs_load():
 def test_2forests_host_map():
     lab = load_lab(shipped_lab('2forests'))
     assert {h: (d.hostname, d.octet, d.os) for h, d in lab.hosts.items()} == {
-        'dc01': ('dc01', 10, 'win2025'), 'dc02': ('dc02', 11, 'win2025'),
+        'dc01': ('dc01', 10, 'win2025'), 'dc02': ('dc02', 11, 'win2022'),
         'dc03': ('dc03', 12, 'win2025'), 'srv02': ('srv02', 22, 'win2022'),
         'srv03': ('srv03', 23, 'win2022')}
     assert lab.domains['essos.local'].trust == 'sevenkingdoms.local'

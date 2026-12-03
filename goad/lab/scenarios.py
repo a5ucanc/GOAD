@@ -8,10 +8,11 @@ import yaml
 
 from goad import GoadError
 from goad.lab.definition import REPO, SERVICES
+from goad.settings import OS_NAMES
 
 SCENARIO_DIR = REPO / 'scenarios'
 KINDS = ('domain', 'server', 'ca', 'trust')
-_KEYS = {'description', 'group', 'target', 'fragment', 'requires'}
+_KEYS = {'description', 'group', 'target', 'fragment', 'requires', 'os'}
 
 
 @dataclass(frozen=True)
@@ -22,6 +23,12 @@ class Scenario:
     fragment: Dict[str, Any]
     requires: Optional[str] = None
     group: str = ''
+    os: Tuple[str, ...] = ()  # empty: any OS; else the target host's os must be one of these
+
+    @property
+    def target_label(self) -> str:
+        """The kind of target, with its OS restriction: 'domain' or 'domain (win2022)'."""
+        return f'{self.kind} ({", ".join(self.os)})' if self.os else self.kind
 
 
 def is_kind(kind: Any) -> bool:
@@ -41,7 +48,7 @@ def load_catalogue(directory: Optional[Path] = None) -> Dict[str, Scenario]:
             raise GoadError(f'{path.name}: scenario file must be a mapping')
         extra = sorted(set(data) - _KEYS)
         if extra:
-            raise GoadError(f'{path.name}: unknown keys {extra}; allowed: description, group, target, fragment, requires')
+            raise GoadError(f'{path.name}: unknown keys {extra}; allowed: description, group, target, fragment, requires, os')
         if not is_kind(data.get('target')):
             kinds = list(KINDS) + [f'service:{s}' for s in SERVICES]
             raise GoadError(f'{path.name}: target must be one of {kinds}, got {data.get("target")!r}')
@@ -53,8 +60,13 @@ def load_catalogue(directory: Optional[Path] = None) -> Dict[str, Scenario]:
             raise GoadError(f'{path.name}: group must be a string')
         if not isinstance(data.get('fragment'), dict):
             raise GoadError(f'{path.name}: fragment must be a mapping')
+        os_names = data.get('os', [])
+        if isinstance(os_names, str):
+            os_names = [os_names]
+        if not isinstance(os_names, list) or not all(o in OS_NAMES for o in os_names):
+            raise GoadError(f'{path.name}: os must be one or a list of {list(OS_NAMES)}')
         catalogue[path.stem] = Scenario(path.stem, str(data.get('description', '')), data['target'], data['fragment'],
-                                        requires, group)
+                                        requires, group, tuple(os_names))
     return catalogue
 
 
@@ -90,12 +102,14 @@ def valid_targets(raw: Dict[str, Any], kind: str) -> List[str]:
 
 
 def targets(raw: Dict[str, Any], scenario: 'Scenario') -> List[str]:
-    """valid_targets of the scenario's kind, keeping only those whose fragment names existing hosts, and one
+    """valid_targets of the scenario's kind and OS, keeping only those whose fragment names existing hosts, and one
     target per distinct fragment: a fragment that names its hosts literally (mssql-linked) applies once."""
     hosts = raw.get('hosts') or {}
     out: List[str] = []
     seen: List[Any] = []
     for target in valid_targets(raw, scenario.kind):
+        if scenario.os and (hosts.get(target) or {}).get('os') not in scenario.os:
+            continue
         fragment = substitute(scenario.fragment, placeholders(raw, target))
         if any(h not in hosts for h in fragment.get('hosts') or {}) or fragment in seen:
             continue
@@ -235,7 +249,7 @@ def expand(raw: Dict[str, Any], source: str, catalogue: Optional[Dict[str, Scena
         valid = targets(raw, scenario)
         if target not in valid:
             choice = f'choose one of {valid}' if valid else 'none in this lab'
-            raise GoadError(f'{source}: scenario {name} needs a {scenario.kind} target: {choice}')
+            raise GoadError(f'{source}: scenario {name} needs a {scenario.target_label} target: {choice}')
         entry_id = f'{name}@{target}'
         if entry_id in seen:
             raise GoadError(f'{source}: duplicate entry {entry_id}')

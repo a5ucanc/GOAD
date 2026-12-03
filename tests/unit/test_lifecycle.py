@@ -224,7 +224,7 @@ def test_layout_groups_hosts_by_forest_and_domain(lab_2forests):
     assert [(d.name, d.netbios) for d in seven.domains] == [('sevenkingdoms.local', 'SEVENKINGDOMS'),
                                                             ('north.sevenkingdoms.local', 'NORTH')]
     north = seven.domains[1]
-    assert north.hosts == [Machine('dc02', 'dc02', '192.168.56.11', 'dc', 'win2025'),
+    assert north.hosts == [Machine('dc02', 'dc02', '192.168.56.11', 'dc', 'win2022'),
                            Machine('srv02', 'srv02', '192.168.56.22', 'server', 'win2022')]
     assert [h.host for h in forests[1].domains[0].hosts] == ['dc03', 'srv03']
     assert standalone == []

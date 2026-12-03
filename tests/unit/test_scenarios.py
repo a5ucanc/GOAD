@@ -2,7 +2,7 @@ import pytest
 import yaml
 
 from goad import GoadError
-from goad.lab.scenarios import KINDS, Scenario, expand, load_catalogue, placeholders, substitute, valid_targets
+from goad.lab.scenarios import KINDS, Scenario, expand, load_catalogue, placeholders, substitute, targets, valid_targets
 from goad.lab.definition import REPO
 
 
@@ -49,6 +49,19 @@ def test_catalogue_loads(tmp_path):
     (tmp_path / 'x.yml').write_text('description: d\ntarget: server\nfragment: {a: 1}\n')
     cat = load_catalogue(tmp_path)
     assert cat['x'].kind == 'server' and cat['x'].fragment == {'a': 1} and 'server' in KINDS
+
+
+def test_catalogue_os_filter(tmp_path):
+    (tmp_path / 'x.yml').write_text('description: d\ntarget: domain\nos: win2022\nfragment: {hosts: {\'{target}\': {}}}\n')
+    sc = load_catalogue(tmp_path)['x']
+    assert sc.os == ('win2022',) and sc.target_label == 'domain (win2022)'
+    assert targets(lab('2forests'), sc) == ['dc02']
+
+
+def test_catalogue_rejects_unknown_os(tmp_path):
+    (tmp_path / 'x.yml').write_text('description: d\ntarget: domain\nos: win2019\nfragment: {}\n')
+    with pytest.raises(GoadError, match='os must be'):
+        load_catalogue(tmp_path)
 
 
 def test_catalogue_rejects_unknown_kind(tmp_path):

@@ -44,7 +44,7 @@ def add_entry(text: str, name: str, target: Optional[str]) -> Tuple[str, str]:
     if name not in catalogue:
         raise GoadError(f'unknown scenario {name}: see goad scenario list')
     scenarios.check_requires(catalogue[name], raw, 'lab.yml')
-    kind = catalogue[name].kind
+    kind = catalogue[name].target_label
     expanded = extensions.expand(raw, SOURCE)
     valid = scenarios.targets(expanded, catalogue[name])
     if target is None:
@@ -302,7 +302,7 @@ def listing(text: Optional[str]) -> List[Tuple[str, str, str, str, str, str]]:
         description = scenario.description
         if scenario.requires:
             description = f'{description} (requires extension {scenario.requires})'.strip()
-        rows.append((name, scenario.group, scenario.kind, description, valid, enabled))
+        rows.append((name, scenario.group, scenario.target_label, description, valid, enabled))
     return rows
 
 

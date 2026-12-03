@@ -198,6 +198,9 @@ goad scenario disable --group adcs                  # every enabled scenario of 
 - A snapshot's `lab.yml` is expanded with the current scenario files, so editing a scenario file can change
   which snapshot `disable` picks.
 - `goad snapshot list` has a Scenarios column. `goad lab creds` also lists scenario users.
+- Coercion scenarios that Server 2025 blocks (`printerbug`, `ntlm-downgrade`) set `os: win2022` in their file and
+  only target win2022 DCs. One DC per lab runs win2022 for them: dc01 on 1domain, dc02 on 2domains and 2forests.
+  That DC also answers PetitPotam and DFSCoerce, which Server 2025 blocks.
 - Five scenarios need an extension (`goad scenario list` says which): `mssql-sysadmin`, `mssql-impersonate-login`,
   `mssql-impersonate-user` (extension `mssql`; srv02, or `--target srv03` on 2forests), `mssql-linked` (`mssql`,
   2forests only: links srv02 to srv03) and `iis-upload` (extension `iis`). `enable` refuses until the

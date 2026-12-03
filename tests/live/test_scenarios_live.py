@@ -3,7 +3,8 @@ pytest -m live tests/live/test_scenarios_live.py -s. It resets to base at start 
 
 PROBES maps a scenario name to (host key the probe runs on, PowerShell that prints one value, value when enabled). The host
 key is the host the probe runs on, which need not be the target: AD objects of a member server are read on
-its domain DC (dc02 for srv02). Default targets in 2forests: dc01 for domain, ca and trust, srv02 for server. Later tasks add entries and call run_step."""
+its domain DC (dc02 for srv02). Default targets in 2forests: dc01 for domain, ca and trust, srv02 for server,
+dc02 for the win2022-only printerbug and ntlm-downgrade. Later tasks add entries and call run_step."""
 import time
 from typing import Dict, List, Tuple
 
@@ -116,8 +117,8 @@ PROBES: Dict[str, Tuple[str, str, str]] = {
     'maq': ('dc01', "(Get-ADObject (Get-ADDomain).DistinguishedName -Properties 'ms-DS-MachineAccountQuota')"
                     ".'ms-DS-MachineAccountQuota'", '10'),
     'mdns': ('srv02', _reg('HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Dnscache\\Parameters', 'EnableMDNS'), '1'),
-    'ntlm-downgrade': ('dc01', _reg(LSA, 'LmCompatibilityLevel'), '2'),
-    'printerbug': ('dc01', '(Get-Service Spooler).Status', 'Running'),
+    'ntlm-downgrade': ('dc02', _reg(LSA, 'LmCompatibilityLevel'), '2'),
+    'printerbug': ('dc02', '(Get-Service Spooler).Status', 'Running'),
     'rc4': ('dc01', _reg('HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System\\Kerberos\\Parameters',
                          'SupportedEncryptionTypes'), '28'),
     'sid-history': ('dc01', SID_TRUST, 'True'),

@@ -1,6 +1,7 @@
 description: "DC accepts LM and NTLMv1 (LmCompatibilityLevel 2)"
 group: network
 target: domain
+os: win2022  # Server 2025 has no NTLMv1
 fragment:
   hosts:
     '{target}':

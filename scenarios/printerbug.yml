@@ -1,6 +1,7 @@
 description: "Print Spooler running on the DC (PrinterBug coercion)"
 group: network
 target: domain
+os: win2022  # Server 2025 blocks MS-RPRN coercion even with the spooler running
 fragment:
   hosts:
     '{target}':

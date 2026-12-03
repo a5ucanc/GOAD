@@ -111,7 +111,7 @@ settings:
     defender.asr_lsass: block
 hosts:
   dc01: {hostname: dc01, os: win2025, role: dc, domain: sevenkingdoms.local, octet: 10, cpus: 2, memory: 4096, ca: true, settings: {adcs.web_enrollment: 'off', adcs.editf_san: 'off', adcs.enforce_encrypt: 'on', trust.sid_history: disabled}}
-  dc02: {hostname: dc02, os: win2025, role: dc, domain: north.sevenkingdoms.local, octet: 11, cpus: 2, memory: 4096}
+  dc02: {hostname: dc02, os: win2022, role: dc, domain: north.sevenkingdoms.local, octet: 11, cpus: 2, memory: 4096}
   dc03: {hostname: dc03, os: win2025, role: dc, domain: essos.local, octet: 12, cpus: 2, memory: 4096, settings: {trust.sid_history: disabled}}
   srv02: {hostname: srv02, os: win2022, role: server, domain: north.sevenkingdoms.local, octet: 22, cpus: 2, memory: 4096, local_groups: {Administrators: ['NORTH\T1-ServerAdmins'], Remote Desktop Users: ['NORTH\Night Watch', 'NORTH\Mormont', 'NORTH\Stark']}}
   srv03: {hostname: srv03, os: win2022, role: server, domain: essos.local, octet: 23, cpus: 2, memory: 4096, laps: true, ca: true, local_groups: {Administrators: ['ESSOS\T1-ServerAdmins'], Remote Desktop Users: ['ESSOS\Dothraki']}, settings: {adcs.web_enrollment: 'off', adcs.editf_san: 'off', adcs.enforce_encrypt: 'on'}}

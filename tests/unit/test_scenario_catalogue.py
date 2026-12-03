@@ -79,7 +79,20 @@ def test_targets_equal_kind_targets_for_base_scenarios():
         raw = yaml.safe_load(_text(lab))
         for name, sc in load_catalogue().items():
             if name not in EXTENSION_SCENARIOS:
-                assert targets(raw, sc) == valid_targets(raw, sc.kind), (lab, name)
+                hosts = raw['hosts']
+                want = [t for t in valid_targets(raw, sc.kind) if not sc.os or hosts[t]['os'] in sc.os]
+                assert targets(raw, sc) == want, (lab, name)
+
+
+def test_coercion_scenarios_target_a_win2022_dc():
+    # Server 2025 blocks PrinterBug coercion and has no NTLMv1: these must land on the win2022 DC of each lab
+    want = {'1domain': ['dc01'], '2domains': ['dc02'], '2forests': ['dc02']}
+    for lab in LAB_NAMES:
+        raw = yaml.safe_load(_text(lab))
+        for name in ('printerbug', 'ntlm-downgrade'):
+            sc = load_catalogue()[name]
+            assert sc.os == ('win2022',)
+            assert targets(raw, sc) == want[lab], (lab, name)
 
 
 def test_extension_scenarios_require_their_extension():
@@ -155,7 +168,7 @@ def test_setting_scenarios_change_effective_settings(name, pairs):
     text = _text('2forests')
     raw = yaml.safe_load(text)
     sc = load_catalogue()[name]
-    target = valid_targets(raw, sc.kind)[0]
+    target = targets(raw, sc)[0]
     base = parse_lab(text, '2forests')
     lab = parse_lab(_with(text, name, target), '2forests')
     for key, value in pairs:
@@ -167,7 +180,7 @@ def test_setting_scenarios_change_effective_settings(name, pairs):
 def _enabled(name):
     text = _text('2forests')
     raw = yaml.safe_load(text)
-    target = valid_targets(raw, load_catalogue()[name].kind)[0]
+    target = targets(raw, load_catalogue()[name])[0]
     return parse_lab(_with(text, name, target), '2forests'), target
 
 
