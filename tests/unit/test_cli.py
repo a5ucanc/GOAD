@@ -170,3 +170,13 @@ def test_corrupt_working_lab_refused_where_needed(monkeypatch, settings, fake, d
     assert main(argv) == 1
     assert 'invalid YAML' in capsys.readouterr().err
     assert fake.calls == []
+
+
+def test_main_mcp_runs_server(monkeypatch):
+    monkeypatch.setattr('goad.mcp_server.serve', lambda: 0)
+    assert main(['mcp']) == 0
+
+
+def test_mcp_not_in_shell_model():
+    from goad.shell.model import build_model
+    assert 'mcp' not in build_model(build_parser()).children

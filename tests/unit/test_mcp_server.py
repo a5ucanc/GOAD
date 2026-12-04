@@ -85,3 +85,92 @@ def test_no_lab_deployed(settings, fake, tool):
 def test_reset_no_lab_deployed(settings, fake):
     with pytest.raises(GoadError, match='no lab deployed'):
         mcp_server.reset(settings, fake, reset_fn=lambda *a: pytest.fail('reset called'))
+
+
+# ---- the MCP server ----
+
+TOOLS = {'lab_vms', 'lab_architecture', 'lab_creds', 'lab_reset'}
+
+
+def _call(server, *calls):
+    """Run tool calls in order on one in-process client; returns their results."""
+    import anyio
+    from mcp import Client
+
+    async def run():
+        async with Client(server) as client:
+            return [await client.call_tool(name, args) for name, args in calls]
+    return anyio.run(run)
+
+
+def _tools(server):
+    import anyio
+    from mcp import Client
+
+    async def run():
+        async with Client(server) as client:
+            return (await client.list_tools()).tools
+    return anyio.run(run)
+
+
+def test_server_lists_four_tools(settings, fake):
+    server = mcp_server.build_server(lambda: settings, lambda: fake)
+    assert {t.name for t in _tools(server)} == TOOLS
+
+
+def test_reset_tool_has_no_arguments_and_is_destructive(settings, fake):
+    tool = next(t for t in _tools(mcp_server.build_server(lambda: settings, lambda: fake)) if t.name == 'lab_reset')
+    assert not tool.input_schema.get('properties')
+    assert tool.annotations.destructive_hint is True
+
+
+def test_vms_tool_returns_structured_content(settings, fake, deployed):
+    [result] = _call(mcp_server.build_server(lambda: settings, lambda: fake), ('lab_vms', {}))
+    assert not result.is_error
+    assert {v['host'] for v in result.structured_content['vms']} == set(deployed.hosts)
+
+
+def test_goad_error_is_tool_error_and_server_lives(settings, fake):
+    server = mcp_server.build_server(lambda: settings, lambda: fake)
+    first, second = _call(server, ('lab_vms', {}), ('lab_reset', {}))
+    assert first.is_error and 'no lab deployed' in first.content[0].text
+    assert second.is_error and 'no lab deployed' in second.content[0].text
+
+
+def test_reset_tool_resets_to_current(settings, fake, deployed, monkeypatch):
+    calls = []
+    monkeypatch.setattr('goad.lab.snapshots.reset', lambda lab, name: calls.append(name) or 3.0)
+    [result] = _call(mcp_server.build_server(lambda: settings, lambda: fake), ('lab_reset', {}))
+    assert calls == ['base'] and result.structured_content == {'snapshot': 'base', 'seconds': 3}
+
+
+def test_stdout_carries_only_protocol(tmp_path):
+    """A tool that prints through Rich, served over a real stdio subprocess: the client still parses every reply."""
+    import os
+    import sys
+
+    import anyio
+    from mcp import Client
+    from mcp.client.stdio import StdioServerParameters
+
+    script = tmp_path / 'noisy_server.py'
+    script.write_text(
+        'from rich.console import Console\n'
+        'from goad import mcp_server\n'
+        'server = mcp_server.build_server(lambda: None, lambda: None)\n'
+        '@server.tool()\n'
+        'def noisy() -> dict:\n'
+        '    Console().print("rich noise on stdout")\n'
+        '    print("plain noise on stdout")\n'
+        '    return {"ok": True}\n'
+        'server.run("stdio")\n')
+    params = StdioServerParameters(command=sys.executable, args=[str(script)],
+                                   env={**os.environ, 'HOME': str(tmp_path)})
+
+    async def run():
+        async with Client(params) as client:
+            names = {t.name for t in (await client.list_tools()).tools}
+            return names, await client.call_tool('noisy', {})
+    names, result = anyio.run(run)
+    assert TOOLS | {'noisy'} == names
+    assert not result.is_error and '"ok": true' in result.content[0].text

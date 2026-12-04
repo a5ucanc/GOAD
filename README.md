@@ -267,6 +267,35 @@ goad lab provision --tags laps,adcs      # a tag selects whole plays; the connec
   domain controller with `Get-LapsADPassword` and shows it in the `local <host> (LAPS)` row. When the
   DC cannot be reached, the row says `unavailable: ...`.
 
+## Agent bridge (MCP)
+
+`goad mcp` serves the deployed lab to an agent over MCP on stdio. It is meant for an agent that runs
+tests against the lab and puts it back afterwards.
+
+1. Enable the scenarios you want: `goad scenario enable ...`.
+2. Take the snapshot the agent will return to: `goad snapshot take <label>`. It becomes the current
+   snapshot.
+3. Register the server with the agent, for Claude Code:
+
+   ```bash
+   claude mcp add goad -- /mnt/c/Labs/GOAD/goad.sh mcp
+   ```
+
+   Run `./goad.sh --setup` first: a first-run setup started through `goad.sh mcp` would print to stdout
+   and break the protocol.
+
+Tools:
+
+- `lab_vms`: host, hostname, IP, template and power state of each VM, and the current snapshot.
+- `lab_architecture`: forests, trusts, domains, and each host's IP, role, OS, features, services and
+  enabled scenarios.
+- `lab_creds`: the same accounts and passwords as `goad lab creds`, LAPS included.
+- `lab_reset`: resets every VM and `lab.yml` to the current snapshot and waits until the lab is ready.
+  It takes no arguments: the agent cannot reset to any other snapshot. With no current snapshot it fails
+  and changes nothing.
+
+`lab_creds` hands the lab passwords to the agent, and so to its model provider.
+
 ## Commands and scripts
 
 Every command works without a terminal. A prompt that cannot be answered fails with exit code 2 and
