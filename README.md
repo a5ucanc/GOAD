@@ -269,7 +269,7 @@ goad lab provision --tags laps,adcs      # a tag selects whole plays; the connec
 
 ## Agent bridge (MCP)
 
-`goad mcp` serves the deployed lab to an agent over MCP on stdio. It is meant for an agent that runs
+`goad mcp` serves the deployed lab to an agent over MCP on stdio, or over HTTP with `--listen`. It is meant for an agent that runs
 tests against the lab and puts it back afterwards.
 
 1. Enable the scenarios you want: `goad scenario enable ...`.
@@ -296,6 +296,41 @@ Tools:
   client a tool timeout longer than that (Claude Code: `MCP_TOOL_TIMEOUT`, in milliseconds).
 
 `lab_creds` hands the lab passwords to the agent, and so to its model provider.
+
+### From another machine
+
+`goad mcp --listen HOST:PORT` serves the same tools over streamable HTTP at `http://HOST:PORT/mcp`.
+Every request must carry `Authorization: Bearer <token>`; others get 401. The token comes from
+`$GOAD_MCP_TOKEN`, else from `~/.goad/mcp-token`, which the first run creates (mode 600).
+
+WSL must stay in NAT networking: mirrored mode does not mirror the VMware host-only adapters, so WSL
+loses its route to the lab. Under NAT, Windows forwards its own `127.0.0.1` to WSL; a portproxy on
+Windows takes the port from the network to that forwarded loopback. Use a different port on each side,
+so the portproxy and WSL's loopback forwarding do not fight over one port.
+
+```bash
+./goad.sh mcp --listen 0.0.0.0:18765                    # in WSL, on the lab host
+```
+
+Once, from an elevated PowerShell on the host:
+
+```powershell
+netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=8765 connectaddress=127.0.0.1 connectport=18765
+New-NetFirewallRule -DisplayName "goad mcp" -Direction Inbound -Protocol TCP -LocalPort 8765 -Action Allow
+```
+
+On the client, with the token from `~/.goad/mcp-token` copied over:
+
+```bash
+claude mcp add --transport http goad http://<lab-host>:8765/mcp --header "Authorization: Bearer <token>"
+```
+
+A VM on the lab host itself reaches the server at the host's address on its VMware network, such as
+`192.168.83.1` on VMnet8.
+
+The transport is plain HTTP: the token and the lab passwords from `lab_creds` cross the network
+unencrypted. Use it on a trusted network, add `-RemoteAddress <client>` to the firewall rules, or tunnel
+it over SSH (`ssh -L 8765:127.0.0.1:18765 ...` with `--listen 127.0.0.1:18765` and no portproxy).
 
 ## Commands and scripts
 

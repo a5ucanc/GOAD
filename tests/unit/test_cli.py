@@ -173,8 +173,10 @@ def test_corrupt_working_lab_refused_where_needed(monkeypatch, settings, fake, d
 
 
 def test_main_mcp_runs_server(monkeypatch):
-    monkeypatch.setattr('goad.mcp_server.serve', lambda: 0)
-    assert main(['mcp']) == 0
+    seen = []
+    monkeypatch.setattr('goad.mcp_server.serve', lambda argv: seen.append(argv) or 0)
+    assert main(['mcp']) == 0 and main(['mcp', '--listen', '0.0.0.0:8765']) == 0
+    assert seen == [[], ['--listen', '0.0.0.0:8765']]
 
 
 def test_mcp_not_in_shell_model():

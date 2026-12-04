@@ -462,7 +462,7 @@ def _ip_range(value: str) -> str:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog='goad', description='Deploy and maintain one Active Directory lab on VMware Workstation. '
-                                     '`goad mcp` serves the lab to an agent over MCP (stdio).')
+                                     '`goad mcp` serves the lab to an agent over MCP (stdio, or HTTP with --listen).')
     parser.add_argument('--version', action='version', version=f'goad {__version__}')
     parser.add_argument('-v', '--verbose', action='store_true', help='show the raw Ansible output, not the progress view')
     groups = parser.add_subparsers(dest='group', required=True, metavar='{check,template,lab,snapshot,scenario,extension,vm}')
@@ -579,7 +579,7 @@ def main(argv: Optional[list] = None) -> int:
         return run_shell()
     if argv[:1] == ['mcp']:   # not a parser subcommand: the shell builds its commands from build_parser()
         from goad.mcp_server import serve
-        return serve()
+        return serve(argv[1:])
     args = build_parser().parse_args(argv)
     if args.verbose:
         os.environ['GOAD_VERBOSE'] = '1'

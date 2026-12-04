@@ -207,3 +207,70 @@ def test_unexpected_error_reaches_agent_with_its_message(settings, fake, deploye
     monkeypatch.setattr('goad.lab.snapshots.reset', boom)
     [result] = _call(mcp_server.build_server(lambda: settings, lambda: fake), ('lab_reset', {}))
     assert result.is_error and 'FileNotFoundError: lab.yml is gone' in result.content[0].text
+
+
+# --- HTTP transport -------------------------------------------------------------------------------------------
+
+def test_parse_listen():
+    assert mcp_server.parse_listen('0.0.0.0:8765') == ('0.0.0.0', 8765)
+    assert mcp_server.parse_listen('[::]:9000') == ('::', 9000)
+    for bad in ('8765', 'host:', 'host:x', 'host:70000'):
+        with pytest.raises(ValueError):
+            mcp_server.parse_listen(bad)
+
+
+def test_token_created_once_owner_only(tmp_path, monkeypatch):
+    monkeypatch.delenv(mcp_server.TOKEN_ENV, raising=False)
+    first = mcp_server.load_token(tmp_path / 'state')
+    path = tmp_path / 'state' / 'mcp-token'
+    assert len(first) >= 32 and path.stat().st_mode & 0o777 == 0o600
+    assert mcp_server.load_token(tmp_path / 'state') == first
+
+
+def test_token_from_env_wins(tmp_path, monkeypatch):
+    monkeypatch.setenv(mcp_server.TOKEN_ENV, 'from-env')
+    assert mcp_server.load_token(tmp_path) == 'from-env'
+    assert not (tmp_path / 'mcp-token').exists()
+
+
+@pytest.fixture
+def http_server(settings, fake):
+    """The real HTTP app under uvicorn on a free localhost port; yields its URL."""
+    import socket
+    import threading
+    import time
+
+    import uvicorn
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0))
+        port = s.getsockname()[1]
+    app = mcp_server.http_app(mcp_server.build_server(lambda: settings, lambda: fake), 'secret', '127.0.0.1')
+    server = uvicorn.Server(uvicorn.Config(app, host='127.0.0.1', port=port, log_level='warning'))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    while not server.started:
+        time.sleep(0.05)
+    yield f'http://127.0.0.1:{port}/mcp'
+    server.should_exit = True
+    thread.join(5)
+
+
+def test_http_without_token_is_refused(http_server):
+    import httpx2
+    for headers in ({}, {'Authorization': 'Bearer wrong'}):
+        assert httpx2.post(http_server, json={}, headers=headers).status_code == 401
+
+
+def test_http_with_token_serves_tools(http_server, deployed):
+    import anyio
+    from mcp import Client
+    from mcp.client.streamable_http import streamable_http_client
+    from mcp.shared._httpx_utils import create_mcp_http_client
+
+    async def run():
+        http = create_mcp_http_client(headers={'Authorization': 'Bearer secret'})
+        async with http, Client(streamable_http_client(http_server, http_client=http)) as client:
+            return {t.name for t in (await client.list_tools()).tools}, await client.call_tool('lab_vms', {})
+    names, result = anyio.run(run)
+    assert names == TOOLS
+    assert not result.is_error and {v['host'] for v in result.structured_content['vms']} == set(deployed.hosts)

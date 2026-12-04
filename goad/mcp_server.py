@@ -1,12 +1,18 @@
-"""goad mcp: serve the deployed lab to an agent over MCP (stdio).
+"""goad mcp: serve the deployed lab to an agent over MCP, on stdio or (with --listen) over HTTP.
 
 Four tools: the lab VMs, its architecture, its credentials, and a reset to the current snapshot. The reset
 target is always state.current, the snapshot the user took before handing the lab over; the agent cannot
 pick another one.
 """
+import argparse
+import hmac
+import os
+import secrets
+import sys
 import threading
 from dataclasses import asdict
-from typing import Any, Callable, Dict, Optional
+from pathlib import Path
+from typing import Any, Callable, Dict, Optional, Sequence, Tuple
 
 from goad import GoadError
 from goad.lab import lifecycle, snapshots
@@ -108,8 +114,75 @@ def build_server(settings_factory: Optional[Callable] = None, runner_factory: Op
     return server
 
 
-def serve() -> int:
-    """Serve over stdio until the client closes. The SDK points fd 1 at stderr meanwhile, so GOAD's prints
-    never reach the protocol stream."""
-    build_server().run('stdio')
+TOKEN_ENV = 'GOAD_MCP_TOKEN'
+
+
+def parse_listen(value: str) -> Tuple[str, int]:
+    """HOST:PORT, with an IPv6 host in brackets: [::]:8765."""
+    host, sep, port = value.rpartition(':')
+    if not sep or not host or not port.isdigit() or not 0 < int(port) < 65536:
+        raise ValueError(f'{value!r} is not HOST:PORT')
+    return host.strip('[]'), int(port)
+
+
+def load_token(state_dir: Path) -> str:
+    """The bearer token: $GOAD_MCP_TOKEN, else <state_dir>/mcp-token, created owner-only on first use."""
+    token = os.environ.get(TOKEN_ENV, '').strip()
+    if token:
+        return token
+    path = state_dir / 'mcp-token'
+    if path.exists() and path.read_text().strip():
+        return path.read_text().strip()
+    state_dir.mkdir(parents=True, exist_ok=True)
+    token = secrets.token_urlsafe(32)
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w') as f:
+        f.write(token + '\n')
+    return token
+
+
+def http_app(server, token: str, host: str):
+    """The server's streamable HTTP app at /mcp, refusing any HTTP request without the bearer token."""
+    app = server.streamable_http_app(host=host)
+    expected = f'Bearer {token}'.encode()
+
+    async def guarded(scope, receive, send):
+        if scope['type'] == 'http':
+            given = dict(scope['headers']).get(b'authorization', b'')
+            if not hmac.compare_digest(given, expected):
+                await send({'type': 'http.response.start', 'status': 401,
+                            'headers': [(b'content-type', b'text/plain')]})
+                await send({'type': 'http.response.body', 'body': b'missing or wrong bearer token\n'})
+                return
+        await app(scope, receive, send)
+    return guarded
+
+
+def serve(argv: Sequence[str] = ()) -> int:
+    parser = argparse.ArgumentParser(prog='goad mcp', description='Serve the lab to an agent over MCP: on stdio, '
+                                     'or over HTTP at http://HOST:PORT/mcp with --listen.')
+    parser.add_argument('--listen', metavar='HOST:PORT', help='serve over HTTP on this address, e.g. 0.0.0.0:8765; '
+                        f'clients send "Authorization: Bearer <token>", the token from ${TOKEN_ENV} or '
+                        '~/.goad/mcp-token (created on first use)')
+    args = parser.parse_args(list(argv))
+    if args.listen is None:
+        # The SDK points fd 1 at stderr meanwhile, so GOAD's prints never reach the protocol stream.
+        build_server().run('stdio')
+        return 0
+    try:
+        host, port = parse_listen(args.listen)
+    except ValueError as e:
+        parser.error(str(e))
+    return _serve_http(host, port)
+
+
+def _serve_http(host: str, port: int) -> int:
+    import uvicorn
+
+    from goad.settings import load_settings
+    state_dir = load_settings().state_dir
+    token = load_token(state_dir)
+    source = f'${TOKEN_ENV}' if os.environ.get(TOKEN_ENV, '').strip() else str(state_dir / 'mcp-token')
+    shown = f'[{host}]' if ':' in host else host
+    print(f'goad mcp: serving http://{shown}:{port}/mcp; bearer token in {source}', file=sys.stderr)
+    uvicorn.run(http_app(build_server(), token, host), host=host, port=port, log_level='warning')
     return 0
