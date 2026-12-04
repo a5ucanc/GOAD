@@ -174,3 +174,36 @@ def test_stdout_carries_only_protocol(tmp_path):
     names, result = anyio.run(run)
     assert TOOLS | {'noisy'} == names
     assert not result.is_error and '"ok": true' in result.content[0].text
+
+
+def test_second_reset_while_one_runs_is_refused(settings, fake, deployed, monkeypatch):
+    import threading
+    started, release = threading.Event(), threading.Event()
+    calls = []
+
+    def slow(lab, name):
+        calls.append(name)
+        started.set()
+        release.wait(5)
+        return 1.0
+    monkeypatch.setattr('goad.lab.snapshots.reset', slow)
+    first = threading.Thread(target=mcp_server.reset, args=(settings, fake))
+    first.start()
+    assert started.wait(5)
+    try:
+        with pytest.raises(GoadError, match='a reset is already running: wait for it'):
+            mcp_server.reset(settings, fake)
+    finally:
+        release.set()
+        first.join(5)
+    assert calls == ['base']
+    mcp_server.reset(settings, fake)   # the lock is released afterwards
+    assert calls == ['base', 'base']
+
+
+def test_unexpected_error_reaches_agent_with_its_message(settings, fake, deployed, monkeypatch):
+    def boom(lab, name):
+        raise FileNotFoundError('lab.yml is gone')
+    monkeypatch.setattr('goad.lab.snapshots.reset', boom)
+    [result] = _call(mcp_server.build_server(lambda: settings, lambda: fake), ('lab_reset', {}))
+    assert result.is_error and 'FileNotFoundError: lab.yml is gone' in result.content[0].text

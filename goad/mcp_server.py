@@ -4,6 +4,7 @@ Four tools: the lab VMs, its architecture, its credentials, and a reset to the c
 target is always state.current, the snapshot the user took before handing the lab over; the agent cannot
 pick another one.
 """
+import threading
 from dataclasses import asdict
 from typing import Any, Callable, Dict, Optional
 
@@ -11,6 +12,10 @@ from goad import GoadError
 from goad.lab import lifecycle, snapshots
 from goad.lab.context import open_lab
 from goad.state import load_state
+
+# Sync tools run in worker threads, and a client that times out and retries would start a second reset on
+# the same VMs while the first still runs.
+_resetting = threading.Lock()
 
 
 def vms(settings, runner) -> Dict[str, Any]:
@@ -31,8 +36,16 @@ def credentials(settings, runner, creds_fn: Callable = lifecycle.creds) -> Dict[
 
 
 def reset(settings, runner, reset_fn: Optional[Callable] = None) -> Dict[str, Any]:
+    if not _resetting.acquire(blocking=False):
+        raise GoadError('a reset is already running: wait for it')
+    try:
+        return _reset(settings, runner, reset_fn or snapshots.reset)
+    finally:
+        _resetting.release()
+
+
+def _reset(settings, runner, reset_fn: Callable) -> Dict[str, Any]:
     from goad.host.awake import keep_host_awake
-    reset_fn = reset_fn or snapshots.reset
     state = load_state(settings)
     if state is None:
         raise GoadError('no lab deployed: run goad lab deploy <lab>')
@@ -83,6 +96,8 @@ def build_server(settings_factory: Optional[Callable] = None, runner_factory: Op
                 return fn(settings_factory(), runner_factory())
             except GoadError as e:
                 raise ToolError(str(e)) from e
+            except Exception as e:   # the SDK would hide the message: the agent must see what went wrong
+                raise ToolError(f'{type(e).__name__}: {e}') from e
         server.add_tool(tool, name=name, description=DESCRIPTIONS[name], annotations=annotations,
                         structured_output=True)
 

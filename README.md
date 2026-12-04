@@ -292,7 +292,8 @@ Tools:
 - `lab_creds`: the same accounts and passwords as `goad lab creds`, LAPS included.
 - `lab_reset`: resets every VM and `lab.yml` to the current snapshot and waits until the lab is ready.
   It takes no arguments: the agent cannot reset to any other snapshot. With no current snapshot it fails
-  and changes nothing.
+  and changes nothing. A second `lab_reset` while one runs is refused. A reset takes minutes: give the
+  client a tool timeout longer than that (Claude Code: `MCP_TOOL_TIMEOUT`, in milliseconds).
 
 `lab_creds` hands the lab passwords to the agent, and so to its model provider.
 
